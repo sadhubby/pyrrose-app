@@ -1,0 +1,34 @@
+{
+  "version": 2,
+  "flowers": [
+    {
+      "id": "rose",
+      "name": "Rose",
+      "scientificName": "Rosa",
+      "meaning": "Love and devotion",
+      "accent": "#c2185b",
+      "recipe": "rose",
+      "role": "focal",
+      "colors": [
+        { "id": "red", "hex": "#e0344f", "meaning": "Romantic love" },
+        { "id": "white", "hex": "#f4efe6", "meaning": "Innocence" },
+        { "id": "yellow", "hex": "#f2c94c", "meaning": "Friendship" },
+        { "id": "pink", "hex": "#f48fb1", "meaning": "Gratitude" }
+      ]
+    },
+    {
+      "id": "tulip",
+      "name": "Tulip",
+      "scientificName": "Tulipa gesneriana",
+      "meaning": "Perfect love",
+      "accent": "#ff5252",
+      "recipe": "tulip",
+      "role": "secondary",
+      "colors": [
+        { "id": "red", "hex": "#ff5252", "meaning": "Declaration of love" },
+        { "id": "yellow", "hex": "#ffd54f", "meaning": "Cheerful thoughts" },
+        { "id": "purple", "hex": "#9f7fe0", "meaning": "Royalty" }
+      ]
+    }
+  ]
+}
