@@ -1,0 +1,291 @@
+# Pyrrose pivot: ASCII 3D bouquets (create → send → view)
+
+Status: In progress
+Last updated: 2026-12-04
+
+## Context
+
+Pyrrose today: a Flutter app (`app/`) renders single flowers with `flutter_scene` (box parts, a procedural tulip, a goxel `.glb` rose). A separate three.js page (`viewer/`) renders the same flowers a second time. The builder (Phase 3) was never built, and Supabase is not wired up.
+
+**New direction:**
+- The sender **builds a bouquet**: picks flowers, plus extras such as greenery, vines, wrap, ribbon and accents.
+- They add a **message and/or a Spotify song** and **email it** to someone.
+- The recipient opens a web page showing the bouquet as **live 3D ASCII art**. They can orbit it, and the characters re-render as it turns.
+- **Leader lines** run from flowers to labels showing each flower's name and meaning.
+
+**Decisions made (2026-12-04):**
+- **Creator is a web app / PWA.** It shares one JS codebase with the viewer, works on phones and installs to the home screen. The Flutter app retires.
+- **Flowers are parametric and ASCII-native.** Each flower is a small math recipe, sampled to points and rasterised into a character grid with a depth buffer (the "donut.c" technique). There is no WebGL, three.js, glTF or flutter_scene. Because the engine needs no DOM, the same code also renders the email snapshot.
+- **Characters are coloured.** Each flower has its own hue, with brightness taken from lighting.
+
+The bouquet research the user asked for is at the bottom of this plan. In Step 1 it is also saved into the repo as `docs/guides/bouquet-research.md`.
+
+---
+
+## Target layout
+
+```
+pyrrose-app/
+├── web/                          # renamed from viewer/; Vite multi-page app
+│   ├── index.html                # landing → "Make a bouquet"
+│   ├── create/index.html         # creator (PWA, mobile-first)
+│   ├── b/index.html              # recipient viewer: /b/?s=<slug>
+│   ├── src/
+│   │   ├── engine/               # DOM-free ASCII renderer (runs in browser, Node, Deno)
+│   │   │   ├── math.js           # vec3, rotations, orbit camera, projection w/ cell aspect
+│   │   │   ├── sample.js         # parametric surface/curve → points {p, n, part}
+│   │   │   ├── raster.js         # z-buffer + id-buffer + luminance → char ramp
+│   │   │   ├── labels.js         # leader-line + label layout on the grid
+│   │   │   └── export.js         # grid → plain text / HTML <pre> with colour spans
+│   │   ├── flowers/              # one recipe per flower: rose.js, tulip.js, peony.js, …
+│   │   ├── extras/               # greenery.js, vines.js, wrap.js, ribbon.js, accents.js
+│   │   ├── bouquet/
+│   │   │   ├── schema.js         # validate/normalise bouquet JSON (shared with edge fn)
+│   │   │   └── arrange.js        # shape layouts (round, posy, cascade, biedermeier)
+│   │   ├── catalog/flowers.json  # metadata + recipe params (replaces app/assets/catalog)
+│   │   ├── catalog/extras.json   # greenery, vines, fillers, wraps, ribbons, accents
+│   │   ├── ui/asciiCanvas.js     # draws grid to <canvas>, pointer/touch orbit + inertia
+│   │   ├── ui/spotify.js         # parse track link → id, embed iframe
+│   │   ├── creator/              # step screens + draft state (localStorage)
+│   │   ├── viewer/               # reveal, info card, legend
+│   │   └── api/supabase.js       # get_bouquet RPC, send-bouquet call
+│   ├── test/                     # Vitest
+│   └── vite.config.js            # multi-page + vite-plugin-pwa
+├── backend/supabase/
+│   ├── migrations/0001_init.sql  # existing
+│   ├── migrations/0002_ascii_bouquets.sql
+│   └── functions/send-bouquet/   # Deno edge fn: validate → insert → render → Resend
+└── docs/guides/bouquet-research.md
+```
+
+---
+
+## The ASCII engine (the core change)
+
+**Pipeline.** The engine is DOM-free in `web/src/engine/`.
+
+1. **Sample, once per bouquet change.** Each recipe returns local-space points with normals and a `part` tag (petal, center, stem, leaf). It samples parametric surfaces:
+   - rose: a spiral of cupped petals (polar rose curve, lifted along z)
+   - tulip: a 6-petal cup from a lathe profile
+   - sunflower: a disc plus ray petals
+   - lily, daisy, peony and so on in the same way
+
+   Sample density scales with grid resolution so no holes appear. `arrange.js` places each stem, and the points are pre-transformed to world space and cached. Budget: about 2–5k points per flower, and under 80k for a full bouquet.
+2. **Each frame:**
+   - Rotate by the orbit camera (yaw and pitch).
+   - Project with a cell aspect correction, since characters are about 2× taller than wide.
+   - Run a z-test into a `W×H` grid that stores depth, luminance, colour index and **object id** (which stem or extra).
+3. **Shade.** Luminance is `ambient + max(0, n·L)`. It maps to a ramp such as `" .,-~:;=!*#$@"`, the classic donut.c ramp, which can be tuned. The cell colour is the part colour (petal, centre or stem green) scaled by luminance and quantised to about 8 shades per colour.
+4. **Draw** (`ui/asciiCanvas.js`). A `<canvas>` with one `fillText` per same-colour run per row, which is cheap. The grid size fits the viewport: about 120×60 on desktop and about 64×48 on phones. Pinch or wheel changes cell size.
+5. **Interact.**
+   - Pointer drag orbits, with inertia and a gentle idle auto-rotate.
+   - The id-buffer gives a hit test for free: tapping a cell gives the flower under it, which is highlighted and opens its info card.
+   - `prefers-reduced-motion` disables auto-rotate.
+6. **Export** (`export.js`). Grid → plain monospace text, or `<pre>` with inline-styled colour spans. This is used for email and a "copy as text" button.
+
+**Leader lines and labels** (`labels.js`, recomputed every frame):
+- **Anchors** are the projected head centres of focal and secondary flowers. Filler and greenery are grouped, for example "baby's breath ×5". An anchor counts as visible if the id-buffer near it holds that flower's id. Hidden flowers get dimmed lines, or none.
+- **Desktop:** labels sit in left and right gutter columns of about 22 characters.
+  - Side is chosen by the anchor's screen x, with hysteresis so labels don't flip back and forth while orbiting.
+  - Labels on each side are sorted by y, and overlaps are pushed apart (at least 2 rows).
+  - Lines are drawn as an elbow: a diagonal `/` `\` from the anchor, then `─` to the gutter, then `Rose · love`. They use a dim line colour on an overlay layer.
+- **Phones** (too narrow for gutters): numbered markers `①②` sit at the anchors, with a legend list under the canvas.
+
+---
+
+## Bouquet model and arrangement
+
+**Bouquet JSON (`version: 2`)**, validated by `bouquet/schema.js` on both client and server:
+
+```json
+{
+  "version": 2, "layoutVersion": 1, "seed": 48213, "shape": "round",
+  "stems":   [{ "flower": "rose", "color": "red", "count": 3 },
+              { "flower": "tulip", "color": "yellow", "count": 4 }],
+  "filler":  [{ "id": "babys-breath", "count": 5 }],
+  "greenery":[{ "id": "eucalyptus", "count": 4 }],
+  "trailing":[{ "id": "ivy", "count": 2 }],
+  "wrap":    { "id": "kraft", "color": "#c8a27a" },
+  "ribbon":  { "id": "satin", "color": "#f2c4ce", "style": "bow" },
+  "accents": ["pearls"],
+  "note":    { "to": "Alex", "from": "Sam", "message": "…" },
+  "song":    { "spotifyTrackId": "4uLU6hMCjMI75M1A2tKUQC" }
+}
+```
+
+The viewer stores only choices plus a `seed`. Positions are recomputed deterministically. `layoutVersion` pins the algorithm so old bouquets still look the same after changes. The total is capped at about 30 stems.
+
+**`arrange.js`** follows the hand-tied spiral method from the research:
+- Heads sit on a dome. Stems angle in toward a single binding point below, crossing as a spiral does.
+- **Round:** focal flowers sit near the crown, placed by golden-angle phyllotaxis. Secondary flowers form a ring around them. Filler fills the gaps with seeded Poisson-disc sampling. Greenery sits at the rim, tilted outward.
+- **Posy:** a smaller, looser dome with more greenery showing.
+- **Cascade:** a round top, with trailing vines on Bézier curves hanging down the front in a teardrop shape.
+- **Biedermeier:** concentric rings, one flower type per ring.
+- **Finishing:** the wrap is a cone with a crinkle-noise normal for kraft or tissue paper, or bare stems. The ribbon is a band at the binding point, plus a bow or long tails. Accents:
+  - pearls: dotted strand
+  - brooch: bright cluster at the binding point
+  - charm: tag hanging from the ribbon
+
+**Catalog (`catalog/flowers.json`).** The existing `id`, `name`, `scientificName`, `meaning` and `accent` fields carry over. `parts`, `procedural` and `model` are replaced by:
+- `recipe` plus params
+- `colors[]`, each with an optional colour-specific meaning (rose: red = love, white = innocence, yellow = friendship)
+- a default `role` (focal, secondary or filler)
+
+There are 8 v1 flowers: rose, tulip, peony, sunflower, lily, daisy, ranunculus and lavender. `extras.json` holds:
+- greenery: eucalyptus, ruscus, fern
+- trailing: ivy, jasmine vine, amaranthus
+- filler: baby's breath, waxflower, statice
+- wraps: kraft, tissue, none
+- ribbons: satin, twine
+- accents: pearls, brooch, charm
+
+---
+
+## Creator (PWA, mobile-first)
+
+The live ASCII preview stays pinned at the top while the sender works through these steps below it:
+
+1. **Shape:** round, posy, cascade or Biedermeier, with a small ASCII thumbnail for each.
+2. **Flowers:** pick a flower, colour and count. Its meaning is shown inline. A soft hint follows the research rule of thumb: 1–3 focal flowers, about 2× secondary, filler about 3× focal.
+3. **Greenery and vines:** greenery, trailing vines and filler.
+4. **Finishing:** wrap, ribbon (type, colour, bow or tails) and accents. A "shuffle" button picks a new seed.
+5. **Note and song:**
+   - to, from and a message of up to about 500 characters
+   - a pasted Spotify track link, shown as a live embed preview
+6. **Send:**
+   - recipient email, plus a Turnstile captcha, then "Send"
+   - or "Copy link" or the Web Share API, with no email
+
+Drafts autosave to `localStorage`. `vite-plugin-pwa` adds the manifest and service worker so the creator can be installed. If a store app is wanted later, Capacitor can wrap the same build.
+
+## Recipient viewer (`/b/?s=<slug>`)
+
+1. **Reveal card:** "A bouquet from Sam". Tapping it unwraps the bouquet, which assembles stem by stem.
+2. **Bouquet:** the orbitable ASCII bouquet with leader lines. Tapping a flower opens an info card with name, scientific name, meaning and colour meaning.
+3. **Below the bouquet:**
+   - the message
+   - a Spotify embed (`https://open.spotify.com/embed/track/<id>`)
+   - "copy as text"
+
+---
+
+## Backend (Supabase + Resend)
+
+**`0002_ascii_bouquets.sql`:**
+- Adds `spec jsonb` (bouquet v2), `message`, `sender_name`, `recipient_name`, `spotify_track_id` and `sent_at`.
+- **Fixes privacy.** The current `0001` policy lets anyone with the anon key select every bouquet, messages included. The migration revokes anon `select`. Reads go through a `get_bouquet(slug)` RPC with `security definer`, so a bouquet can only be fetched by its exact slug.
+- Slugs are random IDs of 12 or more characters.
+- **Private `deliveries` table:** recipient email, IP hash and timestamp. It has no anon access and is used for rate limits only.
+
+**Edge function `functions/send-bouquet`** (Deno), which imports the shared `schema.js` and `engine/`:
+1. Verify the Turnstile token, then rate-limit: for example 5 sends per IP per day and 3 per recipient per day.
+2. Validate the spec, insert the bouquet and generate the slug.
+3. Render the **email**:
+   - Subject: "Sam sent you a bouquet".
+   - An HTML `<pre>` with the coloured ASCII snapshot from a nice fixed angle, rendered server-side by the same engine.
+   - The message.
+   - An "Open your bouquet →" button to the viewer link.
+   - A "Listen: <track title>" link. The title comes from Spotify's no-auth oEmbed endpoint. Emails can't run iframes, so this is a link rather than an embed.
+   - A plain-text alternative that uses the mono ASCII.
+4. Send through the **Resend** API. This needs a verified sending domain. API keys live in Supabase secrets.
+
+**Hosting:** GitHub Pages serves `web/` through a GitHub Action (`vite build`), as already planned in Phase 5.
+
+---
+
+## Repo migration
+
+1. Tag `pre-ascii-pivot` so the Flutter and 3D work can be recovered.
+2. Rename `viewer/` → `web/` and add Vite, Vitest and `vite-plugin-pwa`. three.js and the CDN import map go away.
+3. Move the catalog metadata from `app/assets/catalog/flowers.json` into `web/src/catalog/flowers.json` in the new schema.
+4. Remove the following in one commit, `chore: retire flutter app and 3D model pipeline`:
+   - `app/`
+   - `tool/gltf_to_glb.mjs` and `tool/sync_catalog.dart`
+   - the `.glb` assets
+   - `viewer/src/scene/proceduralTulip.js`
+
+   The Flutter tests (catalog parsing, sRGB, rotation order) go too. Their equivalents for the new schema are rewritten in Vitest.
+5. Rewrite the README roadmap and `TODO.txt` for the new phases. Add `docs/guides/bouquet-research.md`, which holds the research below.
+
+## Phases
+
+| # | Phase | Done when |
+|---|-------|-----------|
+| A ✅ | **Engine spike**: math, sample, raster, canvas, orbit; rose + tulip recipes. Done 2026-12-04, see [ascii-engine.md](ascii-engine.md); real-phone check pending | One flower orbits smoothly at 120×60 on desktop and ≥30 fps on a mid-range phone; looks good |
+| B | **Bouquet**: schema, `arrange.js` (round first, then posy, cascade, Biedermeier), extras geometry, 8-flower catalog | Same seed gives an identical grid; every shape renders with wrap and ribbon |
+| C | **Labels and interaction**: leader lines, gutters, mobile legend, tap → info card | Labels never overlap and don't flicker while orbiting; hidden flowers dim |
+| D | **Creator PWA**: steps 1–6, drafts, Spotify preview, copy link | A bouquet built on a phone can be opened by link (local or Supabase) |
+| E | **Backend**: migration 0002, `get_bouquet` RPC, `send-bouquet` + Resend + Turnstile | A real email arrives with the ASCII snapshot and a working link; anon can't list bouquets |
+| F | **Viewer polish**: reveal animation, message, Spotify embed, reduced motion | Full recipient flow on desktop and phone |
+| G | **Ship**: GitHub Pages action, PWA install, docs | Public URL works end to end |
+
+---
+
+## Verification
+
+- **Unit tests** (`cd web && npx vitest`):
+  - Engine: the projection's cell aspect, z-buffer occlusion (the near flower wins), and the ramp mapping.
+  - **Text snapshot tests:** rendering each recipe from a fixed camera with `export.js` gives a stable plain-text grid, committed as snapshots, so changes to the look show up in the diff.
+  - `arrange.js` is deterministic: the same seed and layoutVersion give the same positions.
+  - Schema rejects bad input: unknown IDs, counts over the cap, messages that are too long, bad Spotify IDs.
+  - `labels.js`: no two labels share a row band; hysteresis holds.
+  - Spotify link parsing: `open.spotify.com/track/…`, `?si=` query, `spotify:track:` URIs, and rejecting album and playlist links.
+- **Edge function:** `supabase functions serve` plus `deno test` for validation, rate limits and an email HTML snapshot. Then a manual send to your own inbox, checked in Gmail and Apple Mail to confirm the `<pre>` colours survive.
+- **End to end:** use `npm run dev` and the Playwright MCP to drive the creator. Pick flowers, add ivy, a ribbon and a song, then copy the link, open `/b/?s=…`, drag to orbit, tap a flower, and check the info card and leader labels. Take screenshots at desktop and phone widths.
+- **Performance:** frame time in the DevTools performance panel with a 30-stem bouquet on a throttled phone profile (target under 16 ms/frame).
+- **Privacy:** a plain anon `select * from bouquets` with the anon key returns nothing, while `get_bouquet('<slug>')` returns one row.
+
+---
+
+## Research: how bouquets are built (saved to `docs/guides/bouquet-research.md`)
+
+**Hand-tied spiral method.** This is the method the arrangement algorithm follows.
+1. **Prepare.** Strip the lower foliage and recut the stems.
+2. **Spiral.** Start with focal flowers and hold each new stem at about 45°, crossing in the same direction. Turn the bouquet as stems are added so it stays balanced.
+3. **Layer.** Add secondary flowers, then filler, then greenery, spread evenly.
+4. **Bind.** Tie at a single binding point and cut the stems to an even length. A good spiral can stand up on its own.
+5. **Finish.** Cover the binding with ribbon or yarn.
+
+A common ratio: 1 focal flower to a few secondary varieties, with about 3 filler stems per focal flower and greenery filling the gaps.
+
+**Shapes:**
+- **Round:** classic and structured.
+- **Posy:** smaller and looser, with more greenery.
+- **Nosegay / tussie-mussie:** a tight round bunch of uniform length.
+- **Biedermeier:** concentric rings, which give a striped effect.
+- **Cascade / waterfall:** a round top that trails into a teardrop. Built as a hand-tied spiral, with the trailing parts added last.
+- **Pageant / arm sheaf:** long stems carried in the crook of the arm.
+- **Pomander:** a full sphere hung from a ribbon.
+
+**Extras:**
+- **Greenery:** eucalyptus (silvery, drapes softly), ruscus, leatherleaf and fern.
+- **Trailing vines:** ivy (the classic "waterfall" shape), jasmine vine, amaranthus and trailing eucalyptus.
+- **Filler:** baby's breath, waxflower, spray roses, mini carnations and chamomile.
+- **Wraps:** brown kraft paper, translucent tissue underneath, satin or lace ribbon wound over the binding, long ribbon tails echoing the vines.
+- **Accents:** wired-in brooches, pearl strands, heirloom charms (photo, cameo, small tag).
+
+**Flower meanings (floriography).** Victorian meanings were never one fixed standard, and sources disagree. Examples:
+- Tulip: "perfect lover" or "boldness".
+- Peony: "bashfulness" or "prosperity".
+- Sunflower: "adoration" for the dwarf variety, "haughtiness" for the tall one.
+
+The catalog should hold one curated one-line meaning per flower, plus per-colour meanings where they are well known, such as rose colours. Kate Greenaway's *Language of Flowers* (1884) is the reference to check against.
+
+**Rendering references:**
+- three.js `AsciiEffect` default ramp `' .:-=+*#%@'` and the luminance formula `0.299r + 0.587g + 0.114b`. Not used, but they inform the ramp.
+- A Codrops article on real-time ASCII shaders.
+- The donut.c-style z-buffered point sampling that this plan uses.
+
+**Spotify:**
+- The oEmbed endpoint turns a track URL into embed markup and needs no auth.
+- Embeds may play only 30-second previews for listeners who aren't logged in.
+- The iFrame control API officially covers podcasts only, so v1 uses a plain embed iframe.
+
+**Sources:**
+- Spiral method: [Flower Moxie](https://flowermoxie.com/pages/how-to-build-a-bouquet-with-the-spiral-method), [Homes & Gardens](https://www.homesandgardens.com/living/how-to-create-a-hand-tied-bouquet), [Floral Design Institute](https://floraldesigninstitute.com/flower-school-hand-tied-bouquet-tutorial.html), [Plantagen](https://plantagen.se/en/articles/tips-and-tricks/indoor-plants-and-interior/create-your-own-flower-bouquet-learn-the-spiral-technique), [Bloom & Wild](https://bloomandwild.com/diy-hand-tied-bouquet)
+- Shapes: [Wikipedia: Flower bouquet](https://en.wikipedia.org/wiki/Flower_bouquet), [The Knot glossary](https://www.theknot.com/content/a-glossary-of-bouquets-and-wedding-flowers), [FiftyFlowers: 12 types](https://fiftyflowers.com/blogs/wedding-flowers/12-types-of-wedding-bouquets), [WeddingWire shape glossary](https://www.weddingwire.ca/wedding-ideas/wedding-bouquet-shape-glossary--c186)
+- Cascade and vines: [The Knot: cascade bouquets](https://www.theknot.com/content/cascade-bouquets), [Florists' Review: cascade](https://floristsreview.com/?p=881304), [FiftyFlowers: greenery](https://fiftyflowers.com/blogs/wedding-flowers/how-to-choose-the-best-greenery-for-your-wedding-flowers)
+- Filler and wraps: [FiftyFlowers DIY tutorial](https://fiftyflowers.com/blogs/diy-flowers/how-to-diy-wedding-bouquet-tutorial), [The Daily Star](https://www.thedailystar.net/shout/news/guide-building-bouquet-3246691), [WeddingWire wraps](https://www.weddingwire.com/wedding-ideas/13-beautiful-bouquet-wrap-ideas), [HGTV brooch bouquet](https://www.hgtv.com/design/make-and-celebrate/handmade/how-to-make-a-brooch-bridal-bouquet)
+- Meanings: [Farmer's Almanac](https://www.almanac.com/flower-meanings-language-flowers), [Iowa State Extension](https://yardandgarden.extension.iastate.edu/how-to/flowers-and-their-meanings-language-flowers), [Farmgirl Flowers](https://farmgirlflowers.com/blog/flower-meanings-language-of-flowers)
+- ASCII rendering: [three.js AsciiEffect](https://threejs.org/docs/pages/AsciiEffect.html), [Codrops: Efecto ASCII shaders](https://tympanus.net/codrops/2026/01/04/efecto-building-real-time-ascii-and-dithering-effects-with-webgl-shaders), [Emil Widlund: rendering as ASCII](https://polar.sh/emilwidlund/posts/the-secrets-behind-rendering-anything-as-ascii)
+- Spotify: [oEmbed reference](https://developer.spotify.com/documentation/embeds/reference/oembed), [Embeds overview](https://developer.spotify.com/documentation/embeds)
