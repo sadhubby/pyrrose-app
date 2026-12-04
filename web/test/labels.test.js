@@ -5,7 +5,8 @@ import { buildBouquet } from '../src/bouquet/build.js';
 import { groupObjects } from '../src/bouquet/groups.js';
 import { validateBouquet } from '../src/bouquet/schema.js';
 import { createCamera, frameDistance, makeView, projectToCell } from '../src/engine/math.js';
-import { createGrid, render } from '../src/engine/raster.js';
+import { createGrid, RAMPS, render } from '../src/engine/raster.js';
+import { toText } from '../src/engine/export.js';
 import {
   createLabelState, DESKTOP_MIN_COLS, DIM, findTargets, GUTTER, LABEL_STYLE, layoutLabels, overlayHit,
 } from '../src/engine/labels.js';
@@ -232,5 +233,13 @@ describe('layoutLabels with markers', () => {
     const overlay = layoutLabels(grid, camera, groups, createLabelState(groups.length));
     expect(cellsOf(overlay, (o, i) => o.group[i] === rose.index)).toHaveLength(0);
     expect(cellsOf(overlay, (o, i) => kindOf(o.style[i]) === LABEL_STYLE.marker).length).toBeGreaterThan(0);
+  });
+});
+
+describe('labels in text', () => {
+  it('renders the classic bouquet with labels', () => {
+    const { grid, camera, groups } = scene('classic', { yaw: 0.6, pitch: 0.42 });
+    const overlay = layoutLabels(grid, camera, groups, createLabelState(groups.length));
+    expect(`\n${toText(grid, RAMPS.classic, { overlay })}\n`).toMatchSnapshot();
   });
 });

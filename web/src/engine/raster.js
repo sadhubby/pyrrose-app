@@ -6,6 +6,7 @@
 // No DOM.
 import { makeView, NEAR, normalize } from './math.js';
 import { resolveCells } from './glyph.js';
+import { DIM, HIGHLIGHT, LABEL_STYLE } from './labels.js';
 
 /** Character ramps, darkest → brightest. */
 export const RAMPS = Object.freeze({
@@ -312,4 +313,53 @@ export function buildPaletteCss(palette, { cool = true } = {}) {
     }
   });
   return out;
+}
+
+/** The page background the dim colours fade toward. */
+const BG = [20, 17, 15];
+const fade = (rgb, k) => rgb.map((c, i) => Math.round(BG[i] + (c - BG[i]) * k));
+const css = ([r, g, b]) => `rgb(${r},${g},${b})`;
+
+/**
+ * Warm greys, one per shade, for bouquet cells outside a highlight: the
+ * bouquet keeps its shape but steps back.
+ * @returns {string[]}
+ */
+export function buildDimCss() {
+  const top = [92, 84, 76];
+  return Array.from({ length: SHADES }, (_, s) => css(fade(top, 0.25 + 0.75 * (s / (SHADES - 1)))));
+}
+
+/**
+ * Colour for every label overlay style, with its DIM and HIGHLIGHT variants.
+ * @returns {Record<number, string>}
+ */
+export function buildOverlayCss() {
+  const base = {
+    [LABEL_STYLE.line]: [150, 132, 112],
+    [LABEL_STYLE.name]: [240, 228, 206],
+    [LABEL_STYLE.meaning]: [201, 168, 104],
+    [LABEL_STYLE.marker]: [255, 244, 220],
+  };
+  const out = {};
+  for (const [k, rgb] of Object.entries(base)) {
+    const style = Number(k);
+    out[style] = css(rgb);
+    out[style | DIM] = css(fade(rgb, 0.45));
+    // A highlighted line is drawn as bright as a name.
+    out[style | HIGHLIGHT] = css(style === LABEL_STYLE.line ? [232, 214, 180] : rgb);
+  }
+  return out;
+}
+
+/**
+ * CSS colour of bouquet cell i: its own, or a dim grey when a highlight is
+ * on and the cell's object isn't in it.
+ * @param {Set<number> | null} highlightObjs
+ */
+export function cellCss(grid, i, paletteCss, dimCss, highlightObjs) {
+  if (highlightObjs && highlightObjs.size && !highlightObjs.has(grid.obj[i])) {
+    return dimCss[grid.key[i] % SHADES];
+  }
+  return paletteCss[grid.key[i]];
 }
