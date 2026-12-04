@@ -1,6 +1,6 @@
 # ASCII engine
 
-Status: In progress (Phase A complete)
+Status: In progress (Phases A and A2 complete)
 Last updated: 2026-12-04
 
 ## Overview
@@ -59,31 +59,68 @@ Generators:
 - `appendCloud(dst, src, { xf, palOffset, obj })` places copies of a flower
   into a bouquet.
 
-### Grid contract (`raster.js`)
+### Grid contract (`raster.js`, `glyph.js`)
 
-- `invZ` = 1/depth of the nearest point, and **0 means the cell is empty**.
-  Everything else in a cell is only meaningful where `invZ > 0`.
-- `pal`, `part` and `obj` are copied from the point that won the cell.
-  `hitTest` and the future leader lines rely on this.
-- The colour key is `pal · SHADES + shade`, so every palette index owns a
-  block of shades. A bouquet has to give each flower its own `pal` range,
-  through `appendCloud`'s `palOffset`.
-- Characters and colours are chosen when drawing or exporting, never stored.
+- The grid has two levels: a **sub-grid** of `ss·W × ss·H` samples (`ss` = 2)
+  that points are projected into, and the **cell** grid that is drawn.
+  `resolveCells` reduces each `ss×ss` block to one cell.
+- Cell `invZ` = 1/depth of the nearest sample, and **0 means the cell is
+  empty**. Everything else in a cell is only meaningful where `invZ > 0`.
+- `pal`, `part` and `obj` come from the nearest sample in the block, so
+  `hitTest` and the future leader-line anchors work on cells, not samples.
+- **Shape characters:** the block's *front mask* is the set of samples within
+  6% of the nearest depth. A full mask uses the shading ramp (`glyph` = 0).
+  A partial mask is a silhouette, or a rim in front of a farther surface, and
+  gets a character from `MASK_GLYPHS` indexed by mask bits (TL 1, TR 2, BL 4,
+  BR 8), such as `/ \ | _ " ' , .`. `charAt` honours `glyph`, so export and the
+  canvas need no special case. The shape characters are slightly darkened
+  (`edgeInk`) so outlines read as lines.
+- The colour key is `pal · SHADES + shade` (16 shades), so every palette index
+  owns a block of shades. A bouquet has to give each flower its own `pal`
+  range, through `appendCloud`'s `palOffset`. Keys are Uint16, which allows
+  255 palette entries.
 
 Render order and why each step exists:
 
-1. **z-test:** the nearest point wins its cell.
+1. **z-test into the sub-grid:** the nearest point wins its sample.
 2. **Shading:**
    - two-sided, because petals are single sheets
    - wrap lighting, so cups fade instead of dropping to ambient
    - a camera-relative light, so the bouquet reads well from any orbit angle
-3. **Hole fill:** point sampling leaves pinholes where back surfaces show
-   through. Filling them is cheaper than sampling more densely.
-4. **Ink edges:** darkening cells just behind a nearer surface outlines
-   overlapping petals, which flat shading loses.
+   - a rim term, `rim · (1 − |n·v|)³`, which lifts silhouettes off the dark
+     background
+3. **Hole fill** (on the sub-grid): point sampling leaves pinholes where back
+   surfaces show through. Filling them is cheaper than sampling more densely.
+4. **Cavity:** a sample is darkened when most of its 5×5 neighbourhood is
+   clearly nearer, as in the rose's bowl and the gaps between flowers.
+5. **Resolve cells** into ramp or shape characters (above).
+6. **Ink edges** (legacy, off by default): whole-cell darkening behind a nearer
+   surface. It is the fallback outline when shape characters are turned off.
+
+`buildPaletteCss` blends dark shades toward a cool tint instead of scaling to
+black, so shadows read as shadow rather than mud.
 
 `toText` and `toHtml` (`export.js`) are the email's plain-text and HTML
 parts. `toText` is also what the snapshot tests compare.
+
+### Detail follows zoom (`detail.js`)
+
+- `requiredDetail` works out the world width of one sample at the scene's near
+  side and picks the smallest detail level whose point spacing is at most
+  about 1.2 samples. Hole fill closes single-sample gaps, so that is enough.
+- Levels are fixed (`DETAIL_LEVELS`, 0.5 … 6) so scenes can be cached per
+  level. Point count grows with detail², and a 600k-point budget caps the
+  level.
+- The view asks its `detailSource(level)` for a new scene in idle time and
+  keeps drawing the old one until it arrives, so crossing a level never
+  stutters.
+
+### Seeded variation (`random.js`)
+
+Recipes vary each copy of a flower with a mulberry32 RNG seeded by
+`"<recipe>:<obj>"`. The same `obj` always gives the same flower, at every
+detail level (jitter is drawn before any detail-dependent sampling), and
+different `obj`s in a bouquet give different petals.
 
 ### Browser view (`web/src/ui/asciiCanvas.js`)
 
@@ -91,22 +128,28 @@ parts. `toText` is also what the snapshot tests compare.
   new scene), to save battery on phones.
 - **Flick:** velocity is measured over time, not per pointer event. Measuring
   per event made a fast drag coast about 2.5 rad.
+- **Zoom toward the pointer:** wheel and pinch unproject the cell under the
+  pointer and move the orbit target toward it while zooming in, and ease back
+  to the focus centre while zooming out. Zooming toward the target alone
+  ended on the rose's hip, not the petals the user pointed at.
 - **Zoom limits:** the closest zoom comes from the bloom's focus box, the
   farthest from the whole flower.
 - `prefers-reduced-motion` turns off both coasting and auto-rotate.
 - `layout` exposes the cell size and origin, for HTML overlays (Phase C
   labels).
 
-### Performance (Node 24, this dev machine)
+### Performance (Node 24, this dev machine, `ss` = 2)
 
 | Load | Grid | ms/frame |
 | :- | :- | :- |
-| 1 rose (10k points) | 140×46 | 0.32 |
-| 30 roses, detail 1 (308k) | 140×46 | 3.51 |
-| 30 roses, detail 0.6 (123k) | 140×46 | 1.54 |
-| 30 roses, detail 0.6 | 64×64 | 1.43 |
+| 1 rose | 140×46 | 0.48 |
+| 30 roses, detail 1 (315k points) | 140×46 | 4.03 |
+| 30 roses, detail 0.6 | 140×46 | 1.93 |
+| 30 roses, detail 0.6 | 64×64 | 1.78 |
 
-In Chrome, one flower renders in about 0.5 ms and draws in 0.1–0.2 ms.
+In Chrome, a rose zoomed all the way in (detail 6, 326k points) renders in
+about 4 ms. At normal framing the rose picks detail 2 (38k points) and the
+tulip 1.5.
 
 ## Decisions
 
@@ -120,11 +163,17 @@ In Chrome, one flower renders in about 0.5 ms and draws in 0.1–0.2 ms.
   dark when orbited. Bouquets are meant to be turned around, so the light
   moves with the viewer.
 - **Two-sided shading.** Petals are single sheets, not closed solids.
-- **Hole fill and ink edges as cheap post passes on the grid.** The
-  alternative was much denser sampling: hole fill is cheaper than
-  oversampling, and ink edges are what make layered petals legible.
-- **Detail scales point spacing** (`SPACING` = 0.022 world units at detail
-  1). Bouquets, where each flower is smaller on screen, should render at
-  detail ≈ 0.6.
+- **Hole fill, cavity and outlines as cheap post passes on the grid.** The
+  alternative was much denser sampling.
+- **2×2 supersampling with shape characters (A2) rather than ramp-only
+  cells.** Ramp characters only encode brightness, so petal edges came out
+  as blocky stair-steps. Reading the sub-cell coverage lets a cell say which
+  way an edge runs. On the 30-rose bench it took the frame from 3.5 to
+  4.0 ms.
+- **Detail chosen from zoom rather than a fixed level.** A fixed level either
+  wasted points when zoomed out or broke into dots when zoomed in. Levels
+  are discrete so geometry can be cached and rebuilt in idle time.
+- **16 shades with a cool shadow tint (A2)** instead of 8 shades scaled to
+  black, for smoother gradients across petal bowls.
 - **The view matrix is Float32** for speed; projections agree to about 1e-4
   of a cell.

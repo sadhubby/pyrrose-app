@@ -141,6 +141,61 @@ There are 8 v1 flowers: rose, tulip, peony, sunflower, lily, daisy, ranunculus a
 
 ---
 
+## Natural variation (realism)
+
+Real stems are rarely straight, and no two flowers of a kind match. Every
+recipe, extra and layout follows these rules, all seeded by `"<recipe>:<obj>"`
+(A2's `engine/random.js`), so a bouquet still renders identically every time.
+
+**Stems** (`parts.js` gains `naturalStem`, which replaces the fixed one-bow
+`stemCurve`):
+- The centreline is the straight line from the head to the base, plus 2–3
+  low-frequency bends: `Σ a_k · sin(kπt) · d_k` for k = 1..3. Each bend has a
+  random amplitude (smaller for higher k) and a random sideways direction
+  `d_k`. That allows gentle bows, S-curves and kinks.
+- `sin(kπt)` is zero at both ends, so the head and the base never move. The
+  bloom stays at the origin, and in a bouquet every stem still passes exactly
+  through the binding point.
+- **Head nod:** the bloom tilts to follow the stem's tangent at the top, so a
+  bent stem carries a tilted head instead of an upright one on a crooked
+  stalk.
+- **Taper and nodes:** the radius thins slightly toward the head and swells a
+  little where a leaf attaches.
+- Leaves and thorns attach at points on the curve and follow its tangent.
+
+**Per-recipe character**, as `stem: { wobble, nod }` in the catalog:
+- tulip: high wobble and nod (tulips curve and lean)
+- rose: moderate wobble, small nod
+- sunflower: thick and nearly straight, with a strong nod (the head droops)
+- daisy and lavender: thin, wiry, moderate wobble
+- greenery and fern: an arching rachis that droops toward its tip
+
+**Other variation:**
+- Bloom openness: ±10% petal tilt, so one rose in a bunch is more open and
+  another more of a bud.
+- Leaf droop, count (±1) and attachment height.
+- Petal colour: none per flower. Palette blocks are shared per recipe and
+  colour, so tinting each flower would use up the 255 palette entries.
+  Shading already varies the look.
+
+**In a bouquet** (`arrange.js`):
+- The bends apply only between the head and the binding point.
+- Below the binding the stems are bound tightly and stay straight down to
+  the cut line.
+- Wobble is scaled down by stem density (about 0.5× in a full round
+  bouquet), so stems don't cross through each other's heads.
+
+**Lab:** a "vary" button in flower mode steps `obj`, so variants can be
+compared one after another.
+
+**Tests:**
+- the stem's ends don't move
+- the same `obj` gives the same stem, and different `obj`s give different stems
+- the deviation stays within the recipe's wobble bound
+- tulip stems bend more than rose stems
+- every leaf's base lies on the stem curve
+- in a bouquet, the stem axes still pass through the binding point
+
 ## Creator (PWA, mobile-first)
 
 The live ASCII preview stays pinned at the top while the sender works through these steps below it:
@@ -212,7 +267,8 @@ Drafts autosave to `localStorage`. `vite-plugin-pwa` adds the manifest and servi
 | # | Phase | Done when |
 |---|-------|-----------|
 | A ✅ | **Engine spike**: math, sample, raster, canvas, orbit; rose + tulip recipes. Done 2026-12-04, see [ascii-engine.md](ascii-engine.md); real-phone check pending | One flower orbits smoothly at 120×60 on desktop and ≥30 fps on a mid-range phone; looks good |
-| B | **Bouquet**: schema, `arrange.js` (round first, then posy, cascade, Biedermeier), extras geometry, 8-flower catalog | Same seed gives an identical grid; every shape renders with wrap and ribbon |
+| A2 ✅ | **Quality pass**: supersampled shape characters, detail follows zoom, richer light, seeded variation. Done 2026-12-04, see [ascii-engine.md](ascii-engine.md) | Outlines read as lines; zooming into a bloom stays solid; 30 roses under 6 ms/frame |
+| B | **Bouquet**: natural variation (curved stems, head nod, openness; see [Natural variation](#natural-variation-realism)), schema, `arrange.js` (round first, then posy, cascade, Biedermeier), extras geometry, 8-flower catalog | Same seed gives an identical grid; every shape renders with wrap and ribbon |
 | C | **Labels and interaction**: leader lines, gutters, mobile legend, tap → info card | Labels never overlap and don't flicker while orbiting; hidden flowers dim |
 | D | **Creator PWA**: steps 1–6, drafts, Spotify preview, copy link | A bouquet built on a phone can be opened by link (local or Supabase) |
 | E | **Backend**: migration 0002, `get_bouquet` RPC, `send-bouquet` + Resend + Turnstile | A real email arrives with the ASCII snapshot and a working link; anon can't list bouquets |

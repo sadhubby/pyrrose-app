@@ -19,13 +19,19 @@ Create `web/src/flowers/<name>.js` and export three things:
   `petalRgb`.
 - `build<Name>(cloud, { detail = 1, obj = 0 })`: adds the points. Tag every
   point with `{ pal, part: PART.<x>, obj }`.
+- Start the build with `const rng = createRng('<name>:' + obj)` (from
+  `engine/random.js`) and jitter lengths, widths and angles a few percent
+  with `rng.jitter()`. Every copy of a flower in a bouquet then looks a
+  little different, but always the same way. Draw all jitter in a fixed order
+  that does not depend on `detail`, so zooming never changes the flower.
 
 Building blocks from `parts.js` and `engine/sample.js`:
 
 | Helper | Use |
 | :- | :- |
-| `sheet({ length, width, widestAt, fullness, cup, curl, curlPower, reflex, fold, serration, twist })` | petals, sepals, leaves: a surface that grows along +y |
-| `placement({ yaw, tilt, r0, at })` | lean a sheet out by `tilt`, push it `r0` from the axis, turn it to `yaw`, move it to `at` |
+| `sheet({ length, width, widestAt, fullness, cup, curl, curlPower, reflex, roll, fold, serration, teeth, twist })` | petals, sepals, leaves: a surface that grows along +y |
+| `placement({ yaw, tilt, r0, at, spin })` | lean a sheet out by `tilt`, push it `r0` from the axis, turn it to `yaw`, move it to `at` |
+| `midrib(cloud, fn, length, detail, tag, xf, { from, to })` | a raised vein line along a leaf, in a darker tone |
 | `surface(cloud, fn, steps(len, detail), steps(width, detail), tag, xf)` | sample a sheet |
 | `tube(cloud, stemCurve(top, bottom, bend, yaw), radius, steps(...), ringSteps(radius, detail), tag)` | stems and petioles |
 | `sphere(cloud, center, r, steps, tag)` | hips, buds, flower centres |
@@ -44,6 +50,8 @@ Shape tips:
   gives bowls; with 3 it gives tips that tuck in.
 - `reflex` flares the last 40% of a petal outward.
 - `cup` curls the petal edges toward the centre.
+- `roll` rolls the edges near the tip back outward, as on open rose petals.
+- `fullness` above about 0.7 narrows the outline toward a soft point (tulip).
 - Use 2–3 palette tones (darker toward the centre) so the rings of petals
   read as rings.
 
@@ -61,7 +69,10 @@ Shape tips:
 - `cd web && npm run dev`, then open `http://localhost:4173/?flower=<id>`.
   Orbit all the way around and at steep pitch.
 - Hovering shows the part under the pointer.
-- Try `?ramp=soft` and the detail slider.
+- Try `?ramp=soft`, the detail × slider and the "glyphs" toggle. Zoom into
+  the bloom: detail rises with zoom, and the surface should stay solid.
+- `?yaw=&pitch=&dist=&still=1` pins the camera for repeatable screenshots;
+  `?fx=-rim,-cavity,-glyphs,-cool` turns effects off one at a time.
 
 ## 4. Test it
 
@@ -72,7 +83,8 @@ automatically for every catalog entry:
 - the point budget (≤ 14k points at detail 1)
 - the bloom sitting above the stem
 - a colour for every `pal` used
-- two ASCII snapshots
+- two ASCII snapshots, sampled at the detail `requiredDetail` picks for the
+  snapshot camera (sampling at detail 1 leaves holes at `ss` = 2)
 
 The first run writes the new snapshots. Read them in
 `web/test/__snapshots__/flowers.test.js.snap`: the flower should be
