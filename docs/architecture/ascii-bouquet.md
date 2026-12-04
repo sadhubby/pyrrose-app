@@ -163,6 +163,10 @@ recipe, extra and layout follows these rules, all seeded by `"<recipe>:<obj>"`
   little where a leaf attaches.
 - Leaves and thorns attach at points on the curve and follow its tangent.
 
+Status: built for rose and tulip on `feat/bouquet-b1` (2026-12-04). At
+full-flower framing, wobble below about 0.1 was invisible (under one
+character), so the shipped values are rose 0.11 / 8° and tulip 0.2 / 18°.
+
 **Per-recipe character**, as `stem: { wobble, nod }` in the catalog:
 - tulip: high wobble and nod (tulips curve and lean)
 - rose: moderate wobble, small nod

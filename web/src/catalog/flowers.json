@@ -9,6 +9,7 @@
       "accent": "#c2185b",
       "recipe": "rose",
       "role": "focal",
+      "stem": { "wobble": 0.11, "nod": 8 },
       "colors": [
         { "id": "red", "hex": "#e0344f", "meaning": "Romantic love" },
         { "id": "white", "hex": "#f4efe6", "meaning": "Innocence" },
@@ -24,6 +25,7 @@
       "accent": "#ff5252",
       "recipe": "tulip",
       "role": "secondary",
+      "stem": { "wobble": 0.2, "nod": 18 },
       "colors": [
         { "id": "red", "hex": "#ff5252", "meaning": "Declaration of love" },
         { "id": "yellow", "hex": "#ffd54f", "meaning": "Cheerful thoughts" },

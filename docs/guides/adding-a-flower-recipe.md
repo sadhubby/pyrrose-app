@@ -33,7 +33,9 @@ Building blocks from `parts.js` and `engine/sample.js`:
 | `placement({ yaw, tilt, r0, at, spin })` | lean a sheet out by `tilt`, push it `r0` from the axis, turn it to `yaw`, move it to `at` |
 | `midrib(cloud, fn, length, detail, tag, xf, { from, to })` | a raised vein line along a leaf, in a darker tone |
 | `surface(cloud, fn, steps(len, detail), steps(width, detail), tag, xf)` | sample a sheet |
-| `tube(cloud, stemCurve(top, bottom, bend, yaw), radius, steps(...), ringSteps(radius, detail), tag)` | stems and petioles |
+| `naturalStem({ top, bottom, radius, rng, wobble, nod, nodes })` | a seeded, bent stem: `curve`, `radius`, `frame(t)` and `headXf` (see below) |
+| `tube(cloud, curve, radius, steps(...), ringSteps(radius, detail), tag, xf)` | stems, petioles, thorns |
+| `transformRange`, `composeXf`, `pivotXf` (`engine/sample.js`) | tilt a finished bloom; attach parts in a stem's frame |
 | `sphere(cloud, center, r, steps, tag)` | hips, buds, flower centres |
 | `GOLDEN` | 137.5°, for spiral petal arrangements |
 
@@ -43,6 +45,20 @@ Conventions:
 - Always size samples with `steps()` and `ringSteps()`. They keep the point
   spacing constant, so `detail` scales the whole flower evenly and the hole
   test stays valid.
+
+Stems:
+
+- Build the bloom (petals, sepals, hip) upright on +y first and note
+  `cloud.n`. Then make the stem with `naturalStem` and lean the bloom onto it
+  with `transformRange(cloud, 0, headEnd, stem.headXf)`. A bent stem then
+  carries a tilted head, not an upright head on a crooked stalk.
+- Attach leaves and thorns at `stem.curve(t)` and turn them with
+  `pivotXf(stem.frame(t), at)` (compose with `placement` via `composeXf`), so
+  they follow the bend. Pass their `t` values as `nodes` so the stem swells
+  there.
+- Read `wobble` and `nod` from the `stem` option, which `buildFlower` fills
+  from the catalog entry, and keep recipe defaults equal to the catalog
+  values.
 
 Shape tips:
 
@@ -63,12 +79,19 @@ Shape tips:
   `scientificName`, `meaning`, `accent`, `recipe`, `role` (focal, secondary
   or filler), and `colors[]` with `{ id, hex, meaning }`. Pick meanings from
   `docs/guides/bouquet-research.md`.
+- Give it `stem: { wobble, nod }`: wobble is the first bend's amplitude in
+  world units on a 3-unit stem, and nod is the extra head lean in degrees.
+  For reference, the rose has `0.11, 8` and the tulip `0.2, 18`; pick by how
+  stiff the real stem is (see "Natural variation" in
+  `docs/architecture/ascii-bouquet.md`).
 
 ## 3. Look at it
 
 - `cd web && npm run dev`, then open `http://localhost:4173/?flower=<id>`.
   Orbit all the way around and at steep pitch.
 - Hovering shows the part under the pointer.
+- Press "vary" (or `?obj=`) to step through variants: stem bends, openness
+  and petals should all change, and each variant should still look natural.
 - Try `?ramp=soft`, the detail × slider and the "glyphs" toggle. Zoom into
   the bloom: detail rises with zoom, and the surface should stay solid.
 - `?yaw=&pitch=&dist=&still=1` pins the camera for repeatable screenshots;

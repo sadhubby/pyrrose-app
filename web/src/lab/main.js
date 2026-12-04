@@ -26,6 +26,7 @@ const state = {
   ramp: params.get('ramp') === 'soft' ? 'soft' : 'classic',
   bias: num('detail', 1),
   level: 1,
+  obj: num('obj', 1),
 };
 detailInput.value = String(state.bias);
 
@@ -40,7 +41,7 @@ const renderOptions = {
 state.glyphs = !off.has('glyphs');
 
 /** Rebuilds the current flower at a detail level (the view calls this on zoom). */
-const sceneAt = (level) => buildFlower(state.flower, state.colorId, { detail: level });
+const sceneAt = (level) => buildFlower(state.flower, state.colorId, { detail: level, obj: state.obj });
 
 const first = sceneAt(state.level);
 state.colorId = first.color.id;
@@ -105,6 +106,7 @@ function renderControls() {
   }));
   rampButton.textContent = `ramp: ${state.ramp}`;
   glyphButton.textContent = `glyphs: ${state.glyphs ? 'shape' : 'shade'}`;
+  $('vary').textContent = `vary #${state.obj}`;
   $('meaning').textContent = `${state.flower.name} — ${state.flower.meaning}`;
 }
 
@@ -117,6 +119,10 @@ glyphButton.onclick = () => {
   state.glyphs = !state.glyphs;
   view.setRenderOptions(state.glyphs ? { glyphs: true, edges: 0 } : { glyphs: false, edges: 0.55 });
   renderControls();
+};
+$('vary').onclick = () => {
+  state.obj += 1;
+  refresh();
 };
 detailInput.oninput = () => {
   state.bias = Number(detailInput.value);

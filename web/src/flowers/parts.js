@@ -1,8 +1,8 @@
 // Shared building blocks for flower recipes: sheets (petals, leaves, sepals),
 // placement transforms, and step counts tied to a target point spacing.
-import { DEG, mat3Apply, mat3Mul, normalize, rotX, rotY } from '../engine/math.js';
+import { DEG, alignY, mat3Apply, mat3Mul, normalize, rotX, rotY } from '../engine/math.js';
 import { BASE_SPACING } from '../engine/detail.js';
-import { pushPoint, surfaceNormal } from '../engine/sample.js';
+import { pivotXf, pushPoint, surfaceNormal } from '../engine/sample.js';
 
 /** Semantic part ids carried by every point (0 = empty). */
 export const PART = Object.freeze({ petal: 1, center: 2, sepal: 3, stem: 4, leaf: 5 });
@@ -90,13 +90,71 @@ export function growDirection(yaw, tilt) {
   return [Math.sin(tilt) * Math.sin(yaw), Math.cos(tilt), Math.sin(tilt) * Math.cos(yaw)];
 }
 
-/** Gently bowed stem from `top` down to `bottom` (y values). */
-export function stemCurve(top, bottom, bend = 0.06, yaw = 0) {
-  const bx = Math.sin(yaw) * bend, bz = Math.cos(yaw) * bend;
-  return (t) => {
-    const k = Math.sin(Math.PI * t);
-    return [bx * k, top + (bottom - top) * t, bz * k];
+/**
+ * @typedef {object} Stem
+ * @property {(t: number) => number[]} curve   centreline, t = 0 at the head, 1 at the base
+ * @property {(t: number) => number} radius    tapers toward the head, swells at nodes
+ * @property {(t: number) => number[]} frame   rotation taking +y to "up the stem" at t
+ * @property {import('../engine/sample.js').Xf} headXf  tilts a bloom built upright on +y
+ */
+
+/**
+ * A natural stem from (0, top, 0) down to (0, bottom, 0). Three seeded
+ * low-frequency bends, Σ a_k·sin(kπt)·d_k, give bows, S-curves and kinks;
+ * an optional crook just under the head, c·t(1−t)^6, makes it nod by `nod`
+ * radians. Every term is zero at both ends, so the head and the base never
+ * move (in a bouquet, every stem still meets the binding point).
+ *
+ * @param {object} o
+ * @param {number} o.top
+ * @param {number} o.bottom
+ * @param {number} o.radius        radius at the base
+ * @param {{ range: (a: number, b: number) => number }} o.rng
+ * @param {number} [o.wobble]      amplitude of the first bend, world units
+ * @param {number} [o.nod]         extra head lean, radians
+ * @param {number[]} [o.nodes]     t values where leaves join (the stem swells)
+ * @returns {Stem}
+ */
+export function naturalStem({ top, bottom, radius, rng, wobble = 0.07, nod = 0, nodes = [] }) {
+  const L = top - bottom;
+  /** @type {[number, number, number][]} [k, ax, az] */
+  const bends = [];
+  for (let k = 1; k <= 3; k++) {
+    const a = (wobble * rng.range(0.5, 1)) / k ** 1.3;
+    const phi = rng.range(0, Math.PI * 2);
+    bends.push([k, a * Math.cos(phi), a * Math.sin(phi)]);
+  }
+  const nodYaw = rng.range(0, Math.PI * 2);
+  const c = L * Math.tan(nod);
+  const cx = c * Math.sin(nodYaw), cz = c * Math.cos(nodYaw);
+
+  const curve = (t) => {
+    let x = 0, z = 0;
+    for (const [k, ax, az] of bends) {
+      const s = Math.sin(k * Math.PI * t);
+      x += ax * s;
+      z += az * s;
+    }
+    const crook = t * (1 - t) ** 6;
+    return [x + cx * crook, top - L * t, z + cz * crook];
   };
+  const up = (t) => {
+    let dx = 0, dz = 0;
+    for (const [k, ax, az] of bends) {
+      const d = k * Math.PI * Math.cos(k * Math.PI * t);
+      dx += ax * d;
+      dz += az * d;
+    }
+    const dCrook = (1 - t) ** 6 - 6 * t * (1 - t) ** 5;
+    return normalize([-(dx + cx * dCrook), L, -(dz + cz * dCrook)]);
+  };
+  const frame = (t) => alignY(up(t));
+  const radiusAt = (t) => {
+    let swell = 1;
+    for (const n of nodes) swell += 0.3 * Math.exp(-(((t - n) / 0.012) ** 2));
+    return radius * (0.8 + 0.2 * t) * swell;
+  };
+  return { curve, radius: radiusAt, frame, headXf: pivotXf(frame(0), [0, top, 0]) };
 }
 
 /**

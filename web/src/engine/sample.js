@@ -1,6 +1,6 @@
 // Point clouds: parametric surfaces and tubes sampled into points with
 // normals. Stored struct-of-arrays so the rasteriser can stream them.
-import { cross, mat3Apply, normalize, sub } from './math.js';
+import { cross, mat3Apply, mat3Mul, normalize, sub } from './math.js';
 
 /**
  * @typedef {object} Cloud
@@ -136,6 +136,35 @@ export function sphere(cloud, center, radius, steps, tag, xf = null) {
       center[2] + radius * Math.sin(th) * Math.sin(ph),
     ];
   }, steps, steps * 2, tag, xf);
+}
+
+/** outer ∘ inner: applies `inner`, then `outer`. @returns {Xf} */
+export function composeXf(outer, inner) {
+  const m = mat3Mul(outer.m, inner.m);
+  const t = mat3Apply(outer.m, inner.t);
+  return { m, t: [t[0] + outer.t[0], t[1] + outer.t[1], t[2] + outer.t[2]] };
+}
+
+/** Rotation `m` about the point `pivot`. @returns {Xf} */
+export function pivotXf(m, pivot) {
+  const q = mat3Apply(m, pivot);
+  return { m, t: [pivot[0] - q[0], pivot[1] - q[1], pivot[2] - q[2]] };
+}
+
+/**
+ * Transforms points [from, to) in place; `xf.m` must be a rotation so
+ * normals stay unit length. Used to tilt a finished bloom onto its stem.
+ * @param {Cloud} cloud @param {Xf} xf
+ */
+export function transformRange(cloud, from, to, xf) {
+  for (let i = from; i < to; i++) {
+    const p = mat3Apply(xf.m, [cloud.pos[i * 3], cloud.pos[i * 3 + 1], cloud.pos[i * 3 + 2]]);
+    const n = mat3Apply(xf.m, [cloud.nrm[i * 3], cloud.nrm[i * 3 + 1], cloud.nrm[i * 3 + 2]]);
+    for (let a = 0; a < 3; a++) {
+      cloud.pos[i * 3 + a] = p[a] + xf.t[a];
+      cloud.nrm[i * 3 + a] = n[a];
+    }
+  }
 }
 
 /**
