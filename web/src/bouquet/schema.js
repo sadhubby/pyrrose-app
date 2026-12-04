@@ -6,8 +6,7 @@
 export const BOUQUET_VERSION = 2;
 /** Layout algorithms this build can draw; the newest is the default. */
 export const LAYOUT_VERSIONS = Object.freeze([1]);
-export const SHAPES = Object.freeze(['round', 'posy', 'cascade']);
-const LATER_SHAPES = ['biedermeier'];
+export const SHAPES = Object.freeze(['round', 'posy', 'cascade', 'biedermeier']);
 export const RIBBON_STYLES = Object.freeze(['bow', 'tails']);
 
 export const LIMITS = Object.freeze({
@@ -40,7 +39,7 @@ const TOP_KEYS = [
  * @property {2} version
  * @property {number} layoutVersion
  * @property {number} seed               uint32
- * @property {'round' | 'posy' | 'cascade'} shape
+ * @property {'round' | 'posy' | 'cascade' | 'biedermeier'} shape
  * @property {StemEntry[]} stems
  * @property {ExtraEntry[]} filler
  * @property {ExtraEntry[]} greenery
@@ -83,8 +82,7 @@ export function validateBouquet(input, { flowers, extras }, { randomSeed = defau
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) fail('seed', 'must be a whole number from 0 to 4294967295');
 
   const shape = input.shape ?? 'round';
-  if (LATER_SHAPES.includes(shape)) fail('shape', `"${shape}" is coming in B2`);
-  else if (!SHAPES.includes(shape)) fail('shape', `must be one of ${SHAPES.join(', ')}`);
+  if (!SHAPES.includes(shape)) fail('shape', `must be one of ${SHAPES.join(', ')}`);
 
   const stems = stemList(input.stems, flowers, fail);
   const filler = extraList(input.filler, 'filler', extras, fail);

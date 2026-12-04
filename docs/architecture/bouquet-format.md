@@ -1,6 +1,6 @@
 # Bouquet format (version 2)
 
-Status: In progress (B1 complete: round and posy. B2: trailing vines and cascade done; Biedermeier and accents next)
+Status: In progress (B1 complete: round and posy. B2: trailing vines, cascade and Biedermeier done; accents next)
 Last updated: 2026-12-04
 
 ## Overview
@@ -63,12 +63,22 @@ Geometry:
 
 - The binding point is the origin. Every stem is a straight axis from its
   head through it, and is cut level at y = −1.
-- Heads sit on a sphere cap: 60° for round, 48° for posy, 56° for cascade. The cap's centre
-  is `0.5 + 0.3·R` above the binding, where R is the dome radius. That makes
+- Heads sit on a sphere cap: 60° for round, 48° for posy, 56° for cascade
+  and 58° for Biedermeier. The cap's centre is `0.5 + 0.3·R` above the
+  binding, where R is the dome radius. That makes
   rim stems cross at about 30–40°, not the cap's 60°, as in a hand-tied
   spiral.
 - R is chosen so the heads cover 80% of the cap's area.
-- Slots use equal-area phyllotaxis, in this order:
+- **Biedermeier** places rings instead of the phyllotaxis below. Each
+  flower entry, then each filler entry, gets a band of the cap sized by its
+  heads' area, outward in entry order:
+  - A band whose heads fit on one circle gets an evenly spaced ring, ±1° and
+    ±0.04 rad of jitter. A lone first flower sits dead centre.
+  - A wider band is filled by phyllotaxis within it.
+  - Smaller heads are lifted by 0.8 × the difference from the biggest head,
+    so the ring tops meet in one smooth dome.
+  - Greenery forms the collar ring at the rim, as for round.
+- Other shapes' slots use equal-area phyllotaxis, in this order:
   - focal flowers innermost
   - then secondary flowers, filler and (posy only) half the greenery,
     interleaved evenly
@@ -189,8 +199,16 @@ building to a worker or spread it over several idle callbacks.
   vines. Real cascades fall well below the hand.
 - **Duplicate entries are rejected, not merged.** Merging would change the
   entry order, and the layout depends on that order.
-- **Shapes and features from B2 are named in their errors** ("coming in
-  B2"), so the creator can show them as disabled rather than unknown.
+- **Features not built yet are named in their errors** ("accents are
+  coming in B2"), so the creator can show them as disabled rather than
+  unknown. All four shapes are now built.
+- **A Biedermeier's ring order is the entry order.** The sender chooses the
+  stripes by the order they add flowers; two colours of one flower are two
+  entries, so they make two rings. Filler rings come after the flower
+  rings.
+- **Biedermeier lifts smaller heads.** A real one is clipped even. At first
+  a ring of ranunculus between taller roses was hidden by the roses'
+  petals.
 - **The song is stored as a track ID, not a link.** Turning a pasted link
   into an ID is the creator's job (`ui/spotify.js`, Phase D). The stored
   form has one valid spelling, and nothing that could carry tracking query

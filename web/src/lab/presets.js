@@ -95,6 +95,24 @@ export const PRESETS = [
     },
   },
   {
+    id: 'biedermeier',
+    name: 'Biedermeier',
+    bouquet: {
+      seed: 1884,
+      shape: 'biedermeier',
+      // Rings from the middle out, in entry order.
+      stems: [
+        { flower: 'rose', color: 'red', count: 1 },
+        { flower: 'ranunculus', color: 'pink', count: 6 },
+        { flower: 'rose', color: 'white', count: 10 },
+      ],
+      filler: [{ id: 'babys-breath', count: 10 }],
+      greenery: [{ id: 'eucalyptus', count: 7 }],
+      wrap: { id: 'tissue' },
+      ribbon: { id: 'satin', style: 'bow' },
+    },
+  },
+  {
     id: 'mixed',
     name: 'Mixed (30 stems)',
     bouquet: {

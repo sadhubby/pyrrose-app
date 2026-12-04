@@ -120,7 +120,7 @@ The viewer stores only choices plus a `seed`. Positions are recomputed determini
 - **Round:** focal flowers sit near the crown, placed by golden-angle phyllotaxis. Secondary flowers form a ring around them. Filler fills the gaps with seeded Poisson-disc sampling. Greenery sits at the rim, tilted outward.
 - **Posy:** a smaller, looser dome with more greenery showing.
 - **Cascade:** a round top, with trailing vines on Bézier curves hanging down the front in a teardrop shape.
-- **Biedermeier:** concentric rings, one flower type per ring.
+- **Biedermeier:** concentric rings, one flower entry per ring, outward in the order they were added; heads are lifted to one even dome.
 - **Finishing:** the wrap is a cone with a crinkle-noise normal for kraft or tissue paper, or bare stems. The ribbon is a band at the binding point, plus a bow or long tails. Accents:
   - pearls: dotted strand
   - brooch: bright cluster at the binding point

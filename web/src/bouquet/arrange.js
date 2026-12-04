@@ -25,6 +25,8 @@ const SHAPES = {
   round: { thetaMax: 60 * DEG, greeneryInside: 0, trail: 1.0, arc: 0.85, taper: 0 },
   posy: { thetaMax: 48 * DEG, greeneryInside: 0.5, trail: 0.8, arc: 0.85, taper: 0 },
   cascade: { thetaMax: 56 * DEG, greeneryInside: 0, trail: 3.0, arc: 0.6, taper: 0.55 },
+  // Concentric rings, one entry per ring (see ringDirs).
+  biedermeier: { thetaMax: 58 * DEG, greeneryInside: 0, trail: 1.0, arc: 0.85, taper: 0, rings: true },
 };
 
 /** Fraction of the dome covered by heads. */
@@ -124,14 +126,18 @@ export function arrange(bouquet, { flowers, extras, sizes = () => undefined }) {
   for (const it of items) it.variant = (it.kind === 'trailing' ? trng : rng).int(0, 0xffff);
 
   // 2. Slot order: focal flowers innermost, then secondary, filler and the
-  //    inside share of greenery spread evenly through the rest.
+  //    inside share of greenery spread evenly through the rest. A
+  //    Biedermeier keeps entries whole and in order instead: each one
+  //    becomes a ring, flowers first, then filler.
   const byRole = (role) => interleave(groupBy(items.filter((it) => it.role === role), (it) => it.entry));
   const greenery = byRole('greenery');
   const inside = Math.floor(greenery.length * shape.greeneryInside);
-  const slotted = [
-    ...byRole('focal'),
-    ...interleave([byRole('secondary'), byRole('filler'), greenery.slice(0, inside)]),
-  ];
+  const slotted = shape.rings
+    ? items.filter((it) => it.kind === 'flower' || it.kind === 'filler')
+    : [
+      ...byRole('focal'),
+      ...interleave([byRole('secondary'), byRole('filler'), greenery.slice(0, inside)]),
+    ];
   const ring = greenery.slice(inside);
 
   // 3. Dome sized so the heads cover PACKING of its cap.
@@ -145,20 +151,10 @@ export function arrange(bouquet, { flowers, extras, sizes = () => undefined }) {
     center[2] + r * Math.sin(theta) * Math.cos(phi),
   ];
 
-  // 4. Equal-area phyllotaxis: each slot sits at the middle of its own share
-  //    of the cap's area, so big and small heads both get room. Then a short
-  //    relaxation pushes apart any heads that mixed sizes left too close.
-  const phase = rng.range(0, Math.PI * 2);
-  let used = 0;
-  const dirs = slotted.map((it, i) => {
-    const a = Math.PI * it.radius ** 2;
-    const f = (used + a / 2) / area;
-    used += a;
-    const theta = clamp(Math.acos(1 - f * (1 - Math.cos(shape.thetaMax))) + rng.jitter(2 * DEG), 0, shape.thetaMax);
-    const phi = phase + i * GOLDEN + rng.jitter(0.15);
-    it.rho = domeRadius + rng.jitter(0.05) - SINK[it.kind];
-    return [Math.sin(theta) * Math.sin(phi), Math.cos(theta), Math.sin(theta) * Math.cos(phi)];
-  });
+  // 4. Slots on the cap (equal-area phyllotaxis, or a Biedermeier's rings),
+  //    then a short relaxation pushes apart any heads that mixed sizes left
+  //    too close.
+  const dirs = (shape.rings ? ringDirs : phyllotaxisDirs)(slotted, area, domeRadius, shape.thetaMax, rng);
   relax(dirs, slotted.map((it) => it.rho), slotted.map((it) => it.radius), shape.thetaMax);
   slotted.forEach((it, i) => {
     it.head = dirs[i].map((d, a) => center[a] + d * it.rho);
@@ -243,6 +239,72 @@ function wrapFrame(placements, center, domeRadius, thetaMax) {
     bottom: { y: bottomY, r: -bottomY * Math.tan(longLean) * 1.15 + 0.1 },
   };
 }
+
+/**
+ * Equal-area phyllotaxis: each slot sits at the middle of its own share of
+ * the cap's area, so big and small heads both get room, turning by the
+ * golden angle from one slot to the next. Sets each item's `rho`.
+ */
+function phyllotaxisDirs(slotted, area, domeRadius, thetaMax, rng) {
+  const phase = rng.range(0, Math.PI * 2);
+  let used = 0;
+  return slotted.map((it, i) => {
+    const a = Math.PI * it.radius ** 2;
+    const f = (used + a / 2) / area;
+    used += a;
+    const theta = clamp(Math.acos(1 - f * (1 - Math.cos(thetaMax))) + rng.jitter(2 * DEG), 0, thetaMax);
+    const phi = phase + i * GOLDEN + rng.jitter(0.15);
+    it.rho = domeRadius + rng.jitter(0.05) - SINK[it.kind];
+    return [Math.sin(theta) * Math.sin(phi), Math.cos(theta), Math.sin(theta) * Math.cos(phi)];
+  });
+}
+
+/**
+ * Biedermeier slots: each entry gets a band of the cap sized by its heads'
+ * area, outward in entry order, so the bouquet reads as stripes. A band
+ * that fits its heads on one circle gets an evenly spaced, crisp ring (a
+ * lone first flower sits dead centre); a wider band, usually the middle
+ * one, is filled by phyllotaxis within it. Smaller heads are lifted by
+ * the difference in head size, so every ring's tops meet in one smooth dome,
+ * as when a Biedermeier is clipped even; otherwise taller neighbours hide a
+ * ring of small flowers. Sets each item's `rho`.
+ */
+function ringDirs(slotted, area, domeRadius, thetaMax, rng) {
+  const thetaOf = (f) => Math.acos(1 - f * (1 - Math.cos(thetaMax)));
+  const biggest = Math.max(...slotted.map((it) => it.radius));
+  const dirs = [];
+  let used = 0;
+  for (const group of groupBy(slotted, (it) => it.entry)) {
+    const n = group.length;
+    const a = group.reduce((s, it) => s + Math.PI * it.radius ** 2, 0);
+    const f0 = used / area, f1 = (used + a) / area;
+    used += a;
+    const mid = thetaOf((f0 + f1) / 2);
+    const circle = 2 * Math.PI * domeRadius * Math.sin(mid);
+    const oneCircle = n * 2 * group[0].radius * 0.9 <= circle;
+    const phase = rng.range(0, Math.PI * 2);
+    group.forEach((it, i) => {
+      let theta, phi;
+      if (f0 === 0 && n === 1) {
+        theta = 0;
+        phi = 0;
+      } else if (oneCircle) {
+        theta = mid + rng.jitter(1 * DEG);
+        phi = phase + (i / n) * Math.PI * 2 + rng.jitter(0.04);
+      } else {
+        theta = thetaOf(f0 + ((i + 0.5) / n) * (f1 - f0)) + rng.jitter(1 * DEG);
+        phi = phase + i * GOLDEN + rng.jitter(0.04);
+      }
+      theta = clamp(theta, 0, thetaMax);
+      it.rho = domeRadius + rng.jitter(0.03) - SINK[it.kind] + (biggest - it.radius) * EVEN_LIFT;
+      dirs.push([Math.sin(theta) * Math.sin(phi), Math.cos(theta), Math.sin(theta) * Math.cos(phi)]);
+    });
+  }
+  return dirs;
+}
+
+/** Share of the head-size difference a Biedermeier lifts smaller heads by. */
+const EVEN_LIFT = 0.8;
 
 /** Heads closer than this × (r_i + r_j) are pushed apart. */
 const SEPARATION = 0.9;

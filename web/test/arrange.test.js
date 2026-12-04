@@ -171,6 +171,44 @@ describe('arrange', () => {
     expect(l.placements.find((p) => p.id === 'rose').radius).toBe(flowerCatalog.flowers.find((f) => f.id === 'rose').headRadius);
   });
 
+  describe('biedermeier', () => {
+    const RINGS = {
+      shape: 'biedermeier',
+      stems: [
+        { flower: 'rose', color: 'red', count: 1 },
+        { flower: 'tulip', color: 'yellow', count: 6 },
+        { flower: 'rose', color: 'white', count: 10 },
+      ],
+      filler: [{ id: 'babys-breath', count: 10 }],
+    };
+
+    it('gives each entry its own ring, outward in entry order, with a lone first flower in the middle', () => {
+      const l = layout(RINGS);
+      const rings = ['s0', 's1', 's2', 'f0'].map((key, i) => {
+        const id = ['rose', 'tulip', 'rose', 'babys-breath'][i];
+        const colorId = ['red', 'yellow', 'white', undefined][i];
+        return l.placements.filter((p) => p.id === id && p.colorId === colorId).map((p) => polar(l, p));
+      });
+      expect(rings.map((r) => r.length)).toEqual([1, 6, 10, 10]);
+      expect(rings[0][0]).toBeLessThan(1e-6);
+      for (let k = 1; k < rings.length; k++) {
+        expect(Math.min(...rings[k]), `ring ${k}`).toBeGreaterThan(Math.max(...rings[k - 1]));
+      }
+    });
+
+    it('lifts smaller heads so the rings meet in an even dome', () => {
+      const l = layout(RINGS);
+      const rho = (p) => Math.hypot(...p.head.map((v, i) => v - l.dome.center[i]));
+      const tulip = l.placements.find((p) => p.id === 'tulip'), rose = l.placements.find((p) => p.colorId === 'white');
+      expect(rho(tulip)).toBeGreaterThan(rho(rose) + 0.05);
+    });
+
+    it('keeps the greenery as a collar at the rim', () => {
+      const l = layout({ ...RINGS, greenery: [{ id: 'fern', count: 6 }] });
+      for (const p of l.placements.filter((q) => q.kind === 'greenery')) expect(p.inDome).toBe(false);
+    });
+  });
+
   describe('trailing vines', () => {
     const VINES = { trailing: [{ id: 'ivy', count: 3 }, { id: 'amaranthus', count: 2 }] };
 

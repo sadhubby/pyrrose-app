@@ -147,8 +147,13 @@ describe('validateBouquet: rejections', () => {
     expect(r.errors.map((e) => e.path)).toContain(path);
   });
 
-  it('says B2 shapes are coming', () => {
-    expect(check({ ...base, shape: 'biedermeier' }).errors).toEqual([{ path: 'shape', message: '"biedermeier" is coming in B2' }]);
+  it('accepts every shape', () => {
+    for (const shape of ['round', 'posy', 'biedermeier']) expect(check({ ...base, shape }).ok, shape).toBe(true);
+    expect(check({ ...base, shape: 'cascade', trailing: [{ id: 'ivy' }] }).ok).toBe(true);
+  });
+
+  it('says B2 accents are coming', () => {
+    expect(check({ ...base, accents: ['pearls'] }).errors).toEqual([{ path: 'accents', message: 'accents are coming in B2' }]);
   });
 
   it('needs at least one trailing vine for a cascade', () => {
