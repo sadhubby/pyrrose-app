@@ -25,3 +25,9 @@ build/
 
 # Playwright MCP screenshots / logs
 .playwright-mcp/
+
+# Vite build output
+web/dist/
+
+# Superpowers workspaces and mockups
+.superpowers/
