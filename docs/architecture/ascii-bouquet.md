@@ -163,9 +163,19 @@ recipe, extra and layout follows these rules, all seeded by `"<recipe>:<obj>"`
   little where a leaf attaches.
 - Leaves and thorns attach at points on the curve and follow its tangent.
 
-Status: built for rose and tulip on `feat/bouquet-b1` (2026-12-04). At
-full-flower framing, wobble below about 0.1 was invisible (under one
-character), so the shipped values are rose 0.11 / 8° and tulip 0.2 / 18°.
+Status: built for rose, tulip, daisy, sunflower and the B1 greenery and
+filler on `feat/bouquet-b1` (2026-12-04). At full-flower framing, wobble
+below about 0.1 was invisible (under one character). Shipped values:
+
+| Flower | Wobble | Nod |
+| :- | :- | :- |
+| rose | 0.11 | 8° |
+| tulip | 0.2 | 18° |
+| daisy | 0.13 | 10° |
+| sunflower | 0.05 | 20° |
+
+The sunflower first had a 35° nod. That turned its face sideways in a
+bouquet, so only the back of the head showed.
 
 **Per-recipe character**, as `stem: { wobble, nod }` in the catalog:
 - tulip: high wobble and nod (tulips curve and lean)
@@ -272,7 +282,7 @@ Drafts autosave to `localStorage`. `vite-plugin-pwa` adds the manifest and servi
 |---|-------|-----------|
 | A ✅ | **Engine spike**: math, sample, raster, canvas, orbit; rose + tulip recipes. Done 2026-12-04, see [ascii-engine.md](ascii-engine.md); real-phone check pending | One flower orbits smoothly at 120×60 on desktop and ≥30 fps on a mid-range phone; looks good |
 | A2 ✅ | **Quality pass**: supersampled shape characters, detail follows zoom, richer light, seeded variation. Done 2026-12-04, see [ascii-engine.md](ascii-engine.md) | Outlines read as lines; zooming into a bloom stays solid; 30 roses under 6 ms/frame |
-| B | **Bouquet** (in progress on `feat/bouquet-b1`: natural variation, schema, round/posy layout, assembly, greenery, filler, wrap and ribbon done; daisy and sunflower next): natural variation (curved stems, head nod, openness; see [Natural variation](#natural-variation-realism)), schema, `arrange.js` (round first, then posy, cascade, Biedermeier), extras geometry, 8-flower catalog | Same seed gives an identical grid; every shape renders with wrap and ribbon |
+| B | **Bouquet** (in progress on `feat/bouquet-b1`: natural variation, schema, round/posy layout, assembly, greenery, filler, wrap, ribbon, daisy and sunflower done; lab bouquet controls next): natural variation (curved stems, head nod, openness; see [Natural variation](#natural-variation-realism)), schema, `arrange.js` (round first, then posy, cascade, Biedermeier), extras geometry, 8-flower catalog | Same seed gives an identical grid; every shape renders with wrap and ribbon |
 | C | **Labels and interaction**: leader lines, gutters, mobile legend, tap → info card | Labels never overlap and don't flicker while orbiting; hidden flowers dim |
 | D | **Creator PWA**: steps 1–6, drafts, Spotify preview, copy link | A bouquet built on a phone can be opened by link (local or Supabase) |
 | E | **Backend**: migration 0002, `get_bouquet` RPC, `send-bouquet` + Resend + Turnstile | A real email arrives with the ASCII snapshot and a working link; anon can't list bouquets |

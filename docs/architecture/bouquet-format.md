@@ -1,6 +1,6 @@
 # Bouquet format (version 2)
 
-Status: In progress (schema, layout v1, assembly and extras done; daisy and sunflower in B1.5)
+Status: In progress (schema, layout v1, assembly, extras, daisy and sunflower done; lab controls in B1.6)
 Last updated: 2026-12-04
 
 ## Overview
@@ -137,10 +137,11 @@ Measured (Node, this dev machine), for the 30-stem "mixed" preset:
 
 | Detail | Points | Render | Build (cold) |
 | :- | :- | :- | :- |
-| 0.6 | 210k | 3.3 ms/frame | 173 ms |
-| 1 | 498k | 6.6 ms/frame | 336 ms |
+| 0.6 | 187k | 2.9 ms/frame | 156 ms |
+| 1 | 430k | 5.8 ms/frame | 289 ms |
 
-These figures include greenery, filler, wrap and ribbon. At normal framing
+These figures include greenery, filler, wrap and ribbon. The preset mixes
+sunflowers, roses, tulips and daisies. At normal framing
 the view picks detail 0.5 (158k points, 2.1 ms in Chrome). Detail 1 appears
 only when zoomed in.
 

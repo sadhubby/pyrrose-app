@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import catalog from '../src/catalog/flowers.json';
 import { createCamera } from '../src/engine/math.js';
-import { createCloud } from '../src/engine/sample.js';
+import { computeBounds, createCloud } from '../src/engine/sample.js';
 import { createGrid, RAMPS, render } from '../src/engine/raster.js';
 import { toText } from '../src/engine/export.js';
 import { requiredDetail } from '../src/engine/detail.js';
@@ -48,7 +48,10 @@ describe.each(catalog.flowers)('$name recipe', (entry) => {
       if (cloud.part[i] === PART.petal) petalTop = Math.max(petalTop, y);
       if (cloud.part[i] === PART.stem) stemTop = Math.max(stemTop, y);
     }
-    expect(petalTop).toBeGreaterThan(0.3);
+    // Cupped blooms (rose, tulip) are tall, flat ones (daisy, sunflower) wide:
+    // either way the bloom is at least 0.3 across in some direction.
+    const bloom = computeBounds(cloud, (p) => p === PART.petal || p === PART.center);
+    expect(Math.max(...bloom.size)).toBeGreaterThan(0.3);
     expect(petalTop).toBeGreaterThan(stemTop);
     expect(bounds.min[1]).toBeCloseTo(-3, 1);
     expect(focus.max[1]).toBeCloseTo(bounds.max[1], 5);

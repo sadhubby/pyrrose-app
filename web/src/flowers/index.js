@@ -3,6 +3,8 @@ import { computeBounds, createCloud } from '../engine/sample.js';
 import { hexToRgb } from '../engine/raster.js';
 import { buildRose, rosePalette } from './rose.js';
 import { buildTulip, tulipPalette } from './tulip.js';
+import { buildDaisy, daisyPalette } from './daisy.js';
+import { buildSunflower, sunflowerPalette } from './sunflower.js';
 import { PART } from './parts.js';
 
 export { PART, PART_NAMES } from './parts.js';
@@ -17,6 +19,8 @@ export { PART, PART_NAMES } from './parts.js';
 export const RECIPES = {
   rose: { build: buildRose, palette: rosePalette },
   tulip: { build: buildTulip, palette: tulipPalette },
+  daisy: { build: buildDaisy, palette: daisyPalette },
+  sunflower: { build: buildSunflower, palette: sunflowerPalette },
 };
 
 /**

@@ -80,6 +80,14 @@ In a bouquet:
 
 Shape tips:
 
+- Flat-faced flowers (daisy, sunflower) use tilts near 80–90° for their ray
+  petals, plus a centre surface tagged `PART.center`. The sunflower samples
+  its disc ring by ring with `pushPoint`, so that each seed can get its own
+  palette entry; a single `surface` call gives every point the same tag.
+- Prefer mid-tone colours for dark parts. A near-black brown shades to black
+  on the dark backdrop, and the sunflower's disc vanished until it was
+  lightened.
+
 - Negative `curl` bends a petal toward the axis. With `curlPower: 2` that
   gives bowls; with 3 it gives tips that tuck in.
 - `reflex` flares the last 40% of a petal outward.
@@ -99,8 +107,10 @@ Shape tips:
   `docs/guides/bouquet-research.md`.
 - Give it `stem: { wobble, nod }`: wobble is the first bend's amplitude in
   world units on a 3-unit stem, and nod is the extra head lean in degrees.
-  For reference, the rose has `0.11, 8` and the tulip `0.2, 18`; pick by how
-  stiff the real stem is (see "Natural variation" in
+  For reference: rose `0.11, 8`, tulip `0.2, 18`, daisy `0.13, 10` and
+  sunflower `0.05, 20`. Pick by how stiff the real stem is, and keep the nod
+  modest: in a bouquet the head nods away from its slot, and a strong nod
+  hides the flower's face (see "Natural variation" in
   `docs/architecture/ascii-bouquet.md`).
 
 ## 3. Look at it
