@@ -196,3 +196,41 @@ describe('layoutLabels in gutters', () => {
     expect(overlayHit(overlay, empty.c, empty.r)).toBe(-1);
   });
 });
+
+describe('layoutLabels with markers', () => {
+  const PHONE = { W: 64, H: 60 };
+
+  it('picks markers on narrow grids', () => {
+    const { grid, camera, groups } = scene('classic', PHONE);
+    const overlay = layoutLabels(grid, camera, groups, createLabelState(groups.length));
+    expect(cellsOf(overlay, (o, i) => kindOf(o.style[i]) === LABEL_STYLE.name)).toHaveLength(0);
+    expect(cellsOf(overlay, (o, i) => kindOf(o.style[i]) === LABEL_STYLE.marker).length).toBeGreaterThan(0);
+    expect(overlay.boxes).toHaveLength(0);
+  });
+
+  it('numbers groups in entry order at their targets', () => {
+    for (const id of ['classic', 'mixed']) {
+      const { grid, camera, groups } = scene(id, PHONE);
+      const targets = findTargets(grid, camera, groups, createLabelState(groups.length));
+      const overlay = layoutLabels(grid, camera, groups, createLabelState(groups.length));
+      for (const t of targets) {
+        if (t.hidden) continue;
+        const label = String(t.group + 1);
+        // At the target, or shifted right where an earlier marker was in the way.
+        const at = (c) => [...label].every((d, j) => overlay.ch[t.row * grid.W + c + j] === d.charCodeAt(0)
+          && overlay.group[t.row * grid.W + c + j] === t.group);
+        const found = [0, 1, 2, 3].some((dx) => at(t.col + dx) || at(t.col - label.length + 1 - dx));
+        expect(found, `${id} marker ${label}`).toBe(true);
+      }
+    }
+  });
+
+  it('leaves hidden groups unmarked', () => {
+    const { grid, camera, groups } = scene(HIDDEN_ROSE, PHONE);
+    const rose = groups.find((g) => g.id === 'rose');
+    for (let i = 0; i < grid.W * grid.H; i++) if (rose.objs.includes(grid.obj[i])) grid.invZ[i] = 0;
+    const overlay = layoutLabels(grid, camera, groups, createLabelState(groups.length));
+    expect(cellsOf(overlay, (o, i) => o.group[i] === rose.index)).toHaveLength(0);
+    expect(cellsOf(overlay, (o, i) => kindOf(o.style[i]) === LABEL_STYLE.marker).length).toBeGreaterThan(0);
+  });
+});

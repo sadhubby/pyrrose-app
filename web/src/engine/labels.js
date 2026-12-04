@@ -182,7 +182,10 @@ export function layoutLabels(grid, camera, groups, state, { highlight = -1, mode
   const targets = findTargets(grid, camera, groups, state);
   const look = (k, base) => base | (targets[k].hidden ? DIM : 0)
     | (highlight < 0 ? 0 : k === highlight ? HIGHLIGHT : DIM);
-  if ((mode ?? (grid.W >= DESKTOP_MIN_COLS ? 'gutters' : 'markers')) === 'markers') return overlay;
+  if ((mode ?? (grid.W >= DESKTOP_MIN_COLS ? 'gutters' : 'markers')) === 'markers') {
+    for (const t of targets) if (!t.hidden) writeMarker(overlay, t, look(t.group, LABEL_STYLE.marker));
+    return overlay;
+  }
 
   for (const [side, rows] of placeRows(targets, grid.W, grid.H)) {
     for (const [k, row] of rows) {
@@ -267,6 +270,21 @@ function writeLine(overlay, t, side, row, k, style) {
     if (kind === LABEL_STYLE.name || kind === LABEL_STYLE.meaning) continue;
     put(overlay, c, r, ch, style, k);
   }
+}
+
+/**
+ * The group's number (index + 1) at its target, moved right (or, at the
+ * grid's edge, left) a cell at a time where an earlier marker is in the way.
+ */
+function writeMarker(overlay, t, style) {
+  const text = String(t.group + 1);
+  const free = (c) => c >= 0 && c + text.length <= overlay.W
+    && [...text].every((_, j) => (overlay.style[t.row * overlay.W + c + j] & 7) !== LABEL_STYLE.marker);
+  const start = Math.min(t.col, overlay.W - text.length);
+  let c = start;
+  for (let dx = 1; !free(c) && dx <= 4; dx++) c = free(start + dx) ? start + dx : start - dx;
+  if (!free(c)) return;
+  for (let j = 0; j < text.length; j++) put(overlay, c + j, t.row, text.charCodeAt(j), style, t.group);
 }
 
 function put(overlay, c, r, ch, style, k) {
