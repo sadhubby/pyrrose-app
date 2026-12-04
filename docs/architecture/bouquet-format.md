@@ -1,6 +1,6 @@
 # Bouquet format (version 2)
 
-Status: In progress (schema and layout v1 done; assembly in B1.3)
+Status: In progress (schema, layout v1 and assembly done; extras geometry in B1.4)
 Last updated: 2026-12-04
 
 ## Overview
@@ -94,6 +94,50 @@ the same:
 
 Until the first real send (Phase E), all of these may still be tuned freely.
 
+### Assembly (`web/src/bouquet/build.js`)
+
+`buildBouquet(bouquet, catalogs, { detail })` runs `arrange`, builds each
+stem with its recipe, and appends everything into one cloud. It returns:
+- the cloud
+- one shared palette
+- bounds (also used as the framing focus)
+- `objects[]`, one per stem: `obj`, kind, id, name, colour and its meaning,
+  meaning, role, and `anchor`, the world centre of the bloom's petal points.
+  These are what Phase C's labels and tap-to-info read.
+- the layout
+- `missing`: extras with no recipe yet. They are skipped instead of failing.
+
+Contract:
+- **`obj` is the placement's `obj`**, so `hitTest` on the grid maps straight
+  to `objects`.
+- **Palette blocks:** one per kind + id + colour, shared by every stem that
+  uses it, appended at `palOffset`. Index 0 of each block is unused, because
+  recipes number their palettes from 1. More than 256 entries throws.
+- **Recipes receive** `length` (head to cut line), `bindAt` (head to
+  binding), `variant` and `wobbleScale`. A recipe must:
+  - bend its stem only above `bindAt` (`naturalStem`'s `bendUntil`)
+  - strip leaves that would fall below it
+  - seed its variation from `variant`, not from `obj`
+
+  A lone flower omits all four and behaves exactly as before.
+- **Clipping:** points below the cut line are dropped while appending
+  (`appendCloud`'s `clipBelowY`), which gives the stems a level cut.
+- **Caching:** each stem's geometry is cached by everything that shapes it
+  (flower, detail, variant, length, binding distance, wobble scale), so a
+  colour change or a rebuild after a zoom reuses it.
+
+Measured (Node, this dev machine), for the 30-stem "mixed" preset:
+
+| Detail | Points | Render | Build (cold) |
+| :- | :- | :- | :- |
+| 0.6 | 140k | 2.4 ms/frame | 110 ms |
+| 1 | 361k | 5.0 ms/frame | 221 ms |
+
+**Known issue:** a cold build blocks the main thread. It runs in idle time,
+but on a phone it may still be a visible pause on load and when zooming
+changes the detail level. If it shows up in the real-phone check, move
+building to a worker or spread it over several idle callbacks.
+
 ## Decisions
 
 - **Strict: unknown fields are errors, not ignored.** Bouquets are stored and
@@ -122,6 +166,14 @@ Until the first real send (Phase E), all of these may still be tuned freely.
 - **A posy is flatter, not automatically smaller.** With the same contents it
   is slightly wider than a round bouquet, because half its greenery joins
   the dome. A posy looks small because people put fewer stems in it.
+- **Leaves below the binding are stripped** (rose sprays move into the part
+  of the stem above the binding; tulip leaves near the base are dropped).
+  That is what florists do, and it keeps foliage from poking through the
+  wrap.
+- **Variation is seeded by the layout's `variant`, not `obj`.** `obj` is the
+  stem's index, so seeding from it would give two bouquets with the same
+  entries identical roses whatever their seed. Seeding from the variant
+  makes "shuffle" change the flowers as well as their positions.
 - **The extras' meanings** (eucalyptus = protection, fern = sincerity, baby's
   breath = everlasting love) are common modern ones. They still need
   checking against Greenaway (1884), as `docs/guides/bouquet-research.md`

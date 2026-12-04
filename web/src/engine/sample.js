@@ -169,20 +169,28 @@ export function transformRange(cloud, from, to, xf) {
 
 /**
  * Copies `src` into `dst`, transformed. Used to place flowers in a bouquet.
+ * Points that land below `clipBelowY` (world y, after `xf`) are dropped:
+ * that is where a bouquet's stems are cut.
  * @param {Cloud} dst @param {Cloud} src
- * @param {{ xf?: Xf, palOffset?: number, obj?: number }} [opts]
+ * @param {{ xf?: Xf, palOffset?: number, obj?: number, clipBelowY?: number }} [opts]
  */
 export function appendCloud(dst, src, opts = {}) {
-  const { xf = null, palOffset = 0, obj } = opts;
+  const { xf = null, palOffset = 0, obj, clipBelowY = -Infinity } = opts;
   reserve(dst, src.n);
   for (let i = 0; i < src.n; i++) {
-    const p = [src.pos[i * 3], src.pos[i * 3 + 1], src.pos[i * 3 + 2]];
-    const n = [src.nrm[i * 3], src.nrm[i * 3 + 1], src.nrm[i * 3 + 2]];
+    let p = [src.pos[i * 3], src.pos[i * 3 + 1], src.pos[i * 3 + 2]];
+    let n = [src.nrm[i * 3], src.nrm[i * 3 + 1], src.nrm[i * 3 + 2]];
+    if (xf) {
+      const q = mat3Apply(xf.m, p);
+      p = [q[0] + xf.t[0], q[1] + xf.t[1], q[2] + xf.t[2]];
+      if (p[1] < clipBelowY) continue;
+      n = mat3Apply(xf.m, n);
+    } else if (p[1] < clipBelowY) continue;
     pushPoint(dst, p, n, {
       pal: src.pal[i] + palOffset,
       part: src.part[i],
       obj: obj ?? src.obj[i],
-    }, xf);
+    });
   }
   return dst;
 }

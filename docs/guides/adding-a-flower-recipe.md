@@ -17,9 +17,15 @@ Create `web/src/flowers/<name>.js` and export three things:
 - `<name>Palette(petalRgb)`: returns an array indexed by `PAL`. Greens and
   centre colours are fixed per recipe. Petal tones are derived from
   `petalRgb`.
-- `build<Name>(cloud, { detail = 1, obj = 0 })`: adds the points. Tag every
-  point with `{ pal, part: PART.<x>, obj }`.
-- Start the build with `const rng = createRng('<name>:' + obj)` (from
+- `build<Name>(cloud, options)`: adds the points. Tag every point with
+  `{ pal, part: PART.<x>, obj }`. The options are `RecipeOptions` in
+  `parts.js`:
+  - `detail`, `obj` and `stem` for every flower
+  - in a bouquet, also `length`, `bindAt`, `variant` and `wobbleScale`
+
+  Support all of them; see "In a bouquet" below.
+- Start the build with `const rng = createRng('<name>:' + variant)`, where
+  `variant` defaults to `obj`, (from
   `engine/random.js`) and jitter lengths, widths and angles a few percent
   with `rng.jitter()`. Every copy of a flower in a bouquet then looks a
   little different, but always the same way. Draw all jitter in a fixed order
@@ -59,6 +65,18 @@ Stems:
 - Read `wobble` and `nod` from the `stem` option, which `buildFlower` fills
   from the catalog entry, and keep recipe defaults equal to the catalog
   values.
+
+In a bouquet:
+
+- Stem from the head down to `-length`, not a fixed −3.
+- Pass `bendUntil` = where `bindAt` falls on the stem, so the stem bends only
+  above the binding. Scale wobble with `stemWobble(base, bendLength,
+  wobbleScale)`.
+- Drop leaves that would sit below `bindAt`. Draw their random numbers
+  anyway, so the rest of the flower doesn't change.
+- `npm test` checks this for every catalog flower in `build.test.js`:
+  stems pass through the binding, no leaves below it, and stems are cut
+  level.
 
 Shape tips:
 

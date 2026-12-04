@@ -100,10 +100,13 @@ export function growDirection(yaw, tilt) {
 
 /**
  * A natural stem from (0, top, 0) down to (0, bottom, 0). Three seeded
- * low-frequency bends, Σ a_k·sin(kπt)·d_k, give bows, S-curves and kinks;
- * an optional crook just under the head, c·t(1−t)^6, makes it nod by `nod`
- * radians. Every term is zero at both ends, so the head and the base never
- * move (in a bouquet, every stem still meets the binding point).
+ * low-frequency bends, Σ a_k·sin(kπs)·d_k, give bows, S-curves and kinks;
+ * an optional crook just under the head, c·s(1−s)^6, makes it nod by `nod`
+ * radians. The bends run over the first `bendUntil` of the stem (s = t /
+ * bendUntil) and every term is zero at both ends of that stretch, so the
+ * head, that point and the base never move. In a bouquet, `bendUntil` is the
+ * binding point: stems bend above it and run straight below, where they are
+ * tied.
  *
  * @param {object} o
  * @param {number} o.top
@@ -113,10 +116,12 @@ export function growDirection(yaw, tilt) {
  * @param {number} [o.wobble]      amplitude of the first bend, world units
  * @param {number} [o.nod]         extra head lean, radians
  * @param {number[]} [o.nodes]     t values where leaves join (the stem swells)
+ * @param {number} [o.bendUntil]   0..1, where the bends end (t)
  * @returns {Stem}
  */
-export function naturalStem({ top, bottom, radius, rng, wobble = 0.07, nod = 0, nodes = [] }) {
+export function naturalStem({ top, bottom, radius, rng, wobble = 0.07, nod = 0, nodes = [], bendUntil = 1 }) {
   const L = top - bottom;
+  const tb = Math.min(1, Math.max(1e-3, bendUntil));
   /** @type {[number, number, number][]} [k, ax, az] */
   const bends = [];
   for (let k = 1; k <= 3; k++) {
@@ -125,28 +130,34 @@ export function naturalStem({ top, bottom, radius, rng, wobble = 0.07, nod = 0, 
     bends.push([k, a * Math.cos(phi), a * Math.sin(phi)]);
   }
   const nodYaw = rng.range(0, Math.PI * 2);
-  const c = L * Math.tan(nod);
+  // Lateral slope at the head is c / tb per unit t against L vertical: tan(nod).
+  const c = L * tb * Math.tan(nod);
   const cx = c * Math.sin(nodYaw), cz = c * Math.cos(nodYaw);
 
   const curve = (t) => {
+    const s = t / tb;
+    const y = top - L * t;
+    if (s >= 1) return [0, y, 0];
     let x = 0, z = 0;
     for (const [k, ax, az] of bends) {
-      const s = Math.sin(k * Math.PI * t);
-      x += ax * s;
-      z += az * s;
+      const sn = Math.sin(k * Math.PI * s);
+      x += ax * sn;
+      z += az * sn;
     }
-    const crook = t * (1 - t) ** 6;
-    return [x + cx * crook, top - L * t, z + cz * crook];
+    const crook = s * (1 - s) ** 6;
+    return [x + cx * crook, y, z + cz * crook];
   };
   const up = (t) => {
+    const s = t / tb;
+    if (s >= 1) return [0, 1, 0];
     let dx = 0, dz = 0;
     for (const [k, ax, az] of bends) {
-      const d = k * Math.PI * Math.cos(k * Math.PI * t);
+      const d = k * Math.PI * Math.cos(k * Math.PI * s);
       dx += ax * d;
       dz += az * d;
     }
-    const dCrook = (1 - t) ** 6 - 6 * t * (1 - t) ** 5;
-    return normalize([-(dx + cx * dCrook), L, -(dz + cz * dCrook)]);
+    const dCrook = (1 - s) ** 6 - 6 * s * (1 - s) ** 5;
+    return normalize([-(dx + cx * dCrook) / tb, L, -(dz + cz * dCrook) / tb]);
   };
   const frame = (t) => alignY(up(t));
   const radiusAt = (t) => {
@@ -155,6 +166,32 @@ export function naturalStem({ top, bottom, radius, rng, wobble = 0.07, nod = 0, 
     return radius * (0.8 + 0.2 * t) * swell;
   };
   return { curve, radius: radiusAt, frame, headXf: pivotXf(frame(0), [0, top, 0]) };
+}
+
+/**
+ * Options every recipe accepts. Alone, a flower has a 3-unit stem that
+ * bends along its whole length; in a bouquet, build.js passes the stem
+ * length down to the cut line, the distance to the binding point and the
+ * layout's variant seed and wobble scale.
+ * @typedef {object} RecipeOptions
+ * @property {number} [detail]
+ * @property {number} [obj]          object id written to every point
+ * @property {number} [variant]      seeds the variation (defaults to obj)
+ * @property {{ wobble?: number, nod?: number }} [stem]  catalog stem character; nod in degrees
+ * @property {number} [length]       head → stem end, along the stem
+ * @property {number} [bindAt]       head → binding point; bends stop and leaves are stripped below it
+ * @property {number} [wobbleScale]  multiplies stem.wobble
+ */
+
+/** Length of a lone flower's stem; catalog wobble values are for this. */
+export const FULL_STEM = 2.9;
+
+/**
+ * Wobble for a stretch of stem: the catalog value is for a full stem, so
+ * shorter stretches (head to binding) bend proportionally less.
+ */
+export function stemWobble(base, bendLength, scale = 1) {
+  return base * scale * Math.min(1, bendLength / FULL_STEM);
 }
 
 /**

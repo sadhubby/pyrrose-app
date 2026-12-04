@@ -113,9 +113,9 @@ exports[`Tulip recipe > renders the expected ASCII (front view) 1`] = `
                           $@#|
                          .@$!
                     .,   |@$=
-                    $$   |@#|
+                    $$,  |@#|
                     @$\\, /$#|
-                   |@$$$ $$*|
+                   |@$$\\ $$*|
 "
 `;
 
@@ -148,7 +148,7 @@ exports[`Tulip recipe > renders the expected ASCII (three-quarter view) 1`] = `
                           $#=
                           $#!
                          .#*|         _
-                         |#*|       .@|
+                         |#*|       ./|
                          |#!|      _@@\`
                          |#!|     .$@@
                           #*\\    .$@@/
@@ -158,6 +158,6 @@ exports[`Tulip recipe > renders the expected ASCII (three-quarter view) 1`] = `
                            \\#=_@@@@@@@
                            '#*=$@@@@@@,
                             |#*\\@@@@@@|
-                             \\#!,@@@_/!\`
+                             \\#!,@@._//\`
 "
 `;

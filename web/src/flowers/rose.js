@@ -8,7 +8,7 @@ import { DEG, add, lerp, mat3Apply, normalize, scale } from '../engine/math.js';
 import { createRng } from '../engine/random.js';
 import { composeXf, pivotXf, sphere, surface, transformRange, tube } from '../engine/sample.js';
 import {
-  GOLDEN, PART, growDirection, midrib, naturalStem, placement, ringSteps, sheet, steps,
+  GOLDEN, PART, growDirection, midrib, naturalStem, placement, ringSteps, sheet, stemWobble, steps,
 } from './parts.js';
 
 /** Palette indices used by this recipe. */
@@ -32,13 +32,20 @@ export function rosePalette(petalRgb) {
   return p;
 }
 
+/** Stem starts this far below the bloom's origin (under the hip). */
+const STEM_TOP = -0.08;
+
 /**
  * @param {import('../engine/sample.js').Cloud} cloud
- * @param {{ detail?: number, obj?: number, stem?: { wobble?: number, nod?: number } }} [o]
- *   stem.nod is in degrees
+ * @param {import('./parts.js').RecipeOptions} [o]
  */
-export function buildRose(cloud, { detail = 1, obj = 0, stem: stemOpts = {} } = {}) {
-  const rng = createRng(`rose:${obj}`);
+export function buildRose(cloud, {
+  detail = 1, obj = 0, variant = obj, stem: stemOpts = {}, length = 3, bindAt, wobbleScale = 1,
+} = {}) {
+  const rng = createRng(`rose:${variant}`);
+  const stemLen = length + STEM_TOP;
+  // In a bouquet the stem bends only above the binding, and leaves below it are stripped.
+  const bendUntil = bindAt ? Math.min(1, (bindAt + STEM_TOP) / stemLen) : 1;
   // Some roses are more open, some closer to a bud.
   const open = 1 + rng.jitter(0.1);
 
@@ -73,20 +80,22 @@ export function buildRose(cloud, { detail = 1, obj = 0, stem: stemOpts = {} } = 
   }
   const headEnd = cloud.n;
 
-  // Two or three leaf sprays, alternating sides, in the upper part of the stem.
+  // Two or three leaf sprays, alternating sides, in the upper part of the
+  // stem (of the part above the binding, in a bouquet).
   const sprays = rng.int(2, 3);
   const leafAt = Array.from({ length: sprays }, (_, i) =>
-    lerp(0.32, 0.68, sprays === 1 ? 0.5 : i / (sprays - 1)) + rng.jitter(0.04));
+    (lerp(0.32, 0.68, sprays === 1 ? 0.5 : i / (sprays - 1)) + rng.jitter(0.04)) * bendUntil);
 
   const stem = naturalStem({
-    top: -0.08, bottom: -3, radius: 0.034, rng,
-    wobble: stemOpts.wobble ?? 0.11, nod: (stemOpts.nod ?? 8) * DEG, nodes: leafAt,
+    top: STEM_TOP, bottom: -length, radius: 0.034, rng, bendUntil, nodes: leafAt,
+    wobble: stemWobble(stemOpts.wobble ?? 0.11, stemLen * bendUntil, wobbleScale),
+    nod: (stemOpts.nod ?? 8) * DEG,
   });
   // The bloom was built upright; lean it the way the top of the stem points.
   transformRange(cloud, 0, headEnd, stem.headXf);
 
   const stemTag = { pal: PAL.stem, part: PART.stem, obj };
-  tube(cloud, stem.curve, stem.radius, steps(2.92, detail), ringSteps(0.034, detail), stemTag);
+  tube(cloud, stem.curve, stem.radius, steps(stemLen, detail), ringSteps(0.034, detail), stemTag);
   for (const at of [0.22, 0.5, 0.71, 0.86]) {
     thorn(cloud, stem, at + rng.jitter(0.03), rng.range(0, 360) * DEG, detail, stemTag);
   }

@@ -1,0 +1,126 @@
+// Assembly: a validated bouquet → one point cloud with a shared palette and
+// a list of the objects in it (what Phase C's labels and tap-to-info read).
+// No DOM; runs wherever the engine runs.
+import { createCloud, appendCloud, computeBounds } from '../engine/sample.js';
+import { hexToRgb } from '../engine/raster.js';
+import { RECIPES } from '../flowers/index.js';
+import { PART } from '../flowers/parts.js';
+import { EXTRA_RECIPES } from '../extras/index.js';
+import { arrange } from './arrange.js';
+
+/** Palette indices are Uint8 in the cloud. */
+const MAX_PALETTE = 256;
+
+/**
+ * @typedef {object} BouquetObject
+ * @property {number} obj
+ * @property {'flower' | 'filler' | 'greenery'} kind
+ * @property {string} id
+ * @property {string} name
+ * @property {string} [colorId]
+ * @property {string} [colorMeaning]
+ * @property {string} [meaning]
+ * @property {string} role
+ * @property {number[]} anchor   world centre of the bloom (label leader-line target)
+ */
+
+/** Per-stem geometry, keyed by everything that shapes it. Shared between bouquets. */
+const stemCache = new Map();
+const STEM_CACHE_MAX = 600;
+
+/**
+ * @param {import('./schema.js').Bouquet} bouquet  already validated
+ * @param {{ flowers: object[], extras: object[] }} catalogs
+ * @param {{ detail?: number }} [opts]
+ * @returns {{ cloud: import('../engine/sample.js').Cloud, palette: Array<number[] | null>,
+ *   bounds: ReturnType<typeof computeBounds>, focus: ReturnType<typeof computeBounds>,
+ *   objects: BouquetObject[], layout: import('./arrange.js').Layout, missing: string[] }}
+ */
+export function buildBouquet(bouquet, catalogs, { detail = 1 } = {}) {
+  const layout = arrange(bouquet, catalogs);
+  const cloud = createCloud(64 * 1024);
+  /** @type {Array<number[] | null>} */
+  const palette = [null];
+  const blocks = new Map();
+  const objects = [];
+  const missing = new Set();
+
+  for (const p of layout.placements) {
+    const entry = p.kind === 'flower'
+      ? catalogs.flowers.find((f) => f.id === p.id)
+      : catalogs.extras.find((e) => e.id === p.id);
+    const recipe = p.kind === 'flower' ? RECIPES[entry.recipe] : EXTRA_RECIPES[entry.recipe];
+    if (!recipe) {
+      missing.add(p.id);
+      continue;
+    }
+    const color = p.kind === 'flower' ? entry.colors.find((c) => c.id === p.colorId) : null;
+
+    // One palette block per recipe + colour, shared by every stem that uses it.
+    const blockKey = `${p.kind}|${p.id}|${p.colorId ?? ''}`;
+    let offset = blocks.get(blockKey);
+    if (offset === undefined) {
+      const block = color ? recipe.palette(hexToRgb(color.hex)) : recipe.palette();
+      offset = palette.length - 1; // index 0 of every block is unused
+      if (offset + block.length > MAX_PALETTE) {
+        throw new Error(`bouquet needs more than ${MAX_PALETTE} palette entries`);
+      }
+      for (let i = 1; i < block.length; i++) palette[offset + i] = block[i] ?? null;
+      blocks.set(blockKey, offset);
+    }
+
+    const src = stemCloud(entry, recipe, p, layout, detail);
+    const before = cloud.n;
+    appendCloud(cloud, src, { xf: p.xf, palOffset: offset, obj: p.obj, clipBelowY: layout.cutY });
+
+    objects.push({
+      obj: p.obj,
+      kind: p.kind,
+      id: p.id,
+      name: entry.name ?? p.id,
+      ...(color && { colorId: color.id, colorMeaning: color.meaning }),
+      ...(entry.meaning && { meaning: entry.meaning }),
+      role: p.role,
+      anchor: bloomCentre(cloud, before, cloud.n) ?? [...p.head],
+    });
+  }
+
+  // Frame the bouquet from the stems' cut ends up; the view zooms from there.
+  const bounds = computeBounds(cloud);
+  return { cloud, palette, bounds, focus: bounds, objects, layout, missing: [...missing] };
+}
+
+function stemCloud(entry, recipe, p, layout, detail) {
+  const key = [entry.id, detail, p.variant, p.stemLength.toFixed(4), p.bindDistance.toFixed(4), layout.wobbleScale].join('|');
+  let cloud = stemCache.get(key);
+  if (!cloud) {
+    cloud = createCloud();
+    recipe.build(cloud, {
+      detail,
+      obj: 0,
+      variant: p.variant,
+      stem: entry.stem,
+      length: p.stemLength,
+      bindAt: p.bindDistance,
+      wobbleScale: layout.wobbleScale,
+    });
+    if (stemCache.size >= STEM_CACHE_MAX) stemCache.delete(stemCache.keys().next().value);
+    stemCache.set(key, cloud);
+  }
+  return cloud;
+}
+
+/** Mean position of the petal and centre points in [from, to), or null. */
+function bloomCentre(cloud, from, to) {
+  const sum = [0, 0, 0];
+  let n = 0;
+  for (let i = from; i < to; i++) {
+    const part = cloud.part[i];
+    if (part !== PART.petal && part !== PART.center) continue;
+    sum[0] += cloud.pos[i * 3];
+    sum[1] += cloud.pos[i * 3 + 1];
+    sum[2] += cloud.pos[i * 3 + 2];
+    n++;
+  }
+  return n ? sum.map((v) => v / n) : null;
+}

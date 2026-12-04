@@ -1,7 +1,12 @@
-// Engine lab: one flower, orbitable, with knobs for colour, ramp, glyphs and
-// detail. URL: ?flower=&color=&ramp=soft&yaw=&pitch=&dist=&still=1&detail=
-// and ?fx=-rim,-cavity,-glyphs,-cool to switch effects off for comparison.
+// Engine lab: one flower or a preset bouquet, orbitable, with knobs for
+// colour, ramp, glyphs and detail. URL: ?flower=&color=&obj=&ramp=soft
+// &yaw=&pitch=&dist=&still=1&detail=, ?mode=bouquet&preset=&seed= for a
+// bouquet, and ?fx=-rim,-cavity,-glyphs,-cool to switch effects off.
 import catalog from '../catalog/flowers.json';
+import extrasCatalog from '../catalog/extras.json';
+import { buildBouquet } from '../bouquet/build.js';
+import { formatErrors, validateBouquet } from '../bouquet/schema.js';
+import { PRESETS } from './presets.js';
 import { createCamera } from '../engine/math.js';
 import { RAMPS } from '../engine/raster.js';
 import { buildFlower, PART_NAMES } from '../flowers/index.js';
@@ -27,7 +32,14 @@ const state = {
   bias: num('detail', 1),
   level: 1,
   obj: num('obj', 1),
+  mode: params.get('mode') === 'bouquet' ? 'bouquet' : 'flower',
+  preset: PRESETS.find((p) => p.id === params.get('preset')) ?? PRESETS[0],
+  seed: params.has('seed') ? num('seed', 0) : null,
+  /** @type {import('../bouquet/build.js').BouquetObject[]} */
+  objects: [],
+  note: '',
 };
+const catalogs = { flowers: catalog.flowers, extras: extrasCatalog.extras };
 detailInput.value = String(state.bias);
 
 // Effects switched off via ?fx=-rim,-cavity,…
@@ -40,11 +52,26 @@ const renderOptions = {
 };
 state.glyphs = !off.has('glyphs');
 
-/** Rebuilds the current flower at a detail level (the view calls this on zoom). */
-const sceneAt = (level) => buildFlower(state.flower, state.colorId, { detail: level, obj: state.obj });
+/** Rebuilds the current scene at a detail level (the view calls this on zoom). */
+const sceneAt = (level) => (state.mode === 'bouquet'
+  ? bouquetAt(level)
+  : buildFlower(state.flower, state.colorId, { detail: level, obj: state.obj }));
+
+function bouquetAt(level) {
+  const input = { ...state.preset.bouquet, ...(state.seed !== null && { seed: state.seed }) };
+  const result = validateBouquet(input, catalogs);
+  if (!result.ok) throw new Error(`preset "${state.preset.id}" is invalid:\n${formatErrors(result.errors)}`);
+  const scene = buildBouquet(result.bouquet, catalogs, { detail: level });
+  state.seed = result.bouquet.seed;
+  state.objects = scene.objects;
+  const stems = result.bouquet.stems.reduce((s, e) => s + e.count, 0);
+  state.note = `${state.preset.name} · ${stems} stems · seed ${state.seed}`
+    + (scene.missing.length ? ` · not drawn yet: ${scene.missing.join(', ')}` : '');
+  return scene;
+}
 
 const first = sceneAt(state.level);
-state.colorId = first.color.id;
+if (first.color) state.colorId = first.color.id;
 const view = createAsciiView(canvas, {
   ...first,
   camera: createCamera({ yaw: num('yaw', 0.6), pitch: num('pitch', 0.42) }),
@@ -55,9 +82,7 @@ const view = createAsciiView(canvas, {
   detailSource: sceneAt,
   detailBias: state.bias,
   onHover(hit) {
-    statusEl.textContent = hit
-      ? `${state.flower.name.toLowerCase()} · ${PART_NAMES[hit.part]}`
-      : 'drag to orbit · scroll or pinch to zoom';
+    statusEl.textContent = hit ? describe(hit) : 'drag to orbit · scroll or pinch to zoom';
   },
   onStats(s) {
     statsEl.textContent = `${s.cols}×${s.rows} · ${(s.points / 1000).toFixed(1)}k pts · `
@@ -72,26 +97,49 @@ if (params.has('dist')) {
 }
 window.__pyrrose = { view, state };
 
+/** What the pointer is over: a flower's part, or a bouquet's object (a preview of Phase C labels). */
+function describe(hit) {
+  if (state.mode === 'flower') return `${state.flower.name.toLowerCase()} · ${PART_NAMES[hit.part]}`;
+  const o = state.objects.find((x) => x.obj === hit.obj);
+  if (!o) return PART_NAMES[hit.part];
+  const name = o.colorId ? `${o.name} (${o.colorId})` : o.name;
+  return `${name} · ${o.colorMeaning ?? o.meaning ?? o.kind}`;
+}
+
 function refresh({ reset = false } = {}) {
   const next = sceneAt(state.level);
-  state.colorId = next.color.id;
+  if (next.color) state.colorId = next.color.id;
   view.setScene(next, { reset, detail: state.level, source: sceneAt });
   renderControls();
 }
 
 function renderControls() {
+  const flowerMode = state.mode === 'flower';
   flowerButtons.replaceChildren(...catalog.flowers.map((f) => {
     const b = document.createElement('button');
     b.textContent = f.name;
-    b.setAttribute('aria-pressed', String(f.id === state.flower.id));
+    b.setAttribute('aria-pressed', String(flowerMode && f.id === state.flower.id));
     b.onclick = () => {
+      state.mode = 'flower';
       state.flower = f;
       state.colorId = '';
       refresh({ reset: true });
     };
     return b;
+  }), ...PRESETS.map((p) => {
+    const b = document.createElement('button');
+    b.textContent = p.name;
+    b.title = 'Preset bouquet';
+    b.setAttribute('aria-pressed', String(!flowerMode && p.id === state.preset.id));
+    b.onclick = () => {
+      state.mode = 'bouquet';
+      state.preset = p;
+      state.seed = null;
+      refresh({ reset: true });
+    };
+    return b;
   }));
-  swatches.replaceChildren(...state.flower.colors.map((c) => {
+  swatches.replaceChildren(...(flowerMode ? state.flower.colors : []).map((c) => {
     const b = document.createElement('button');
     b.className = 'swatch';
     b.style.setProperty('--swatch', c.hex);
@@ -106,8 +154,8 @@ function renderControls() {
   }));
   rampButton.textContent = `ramp: ${state.ramp}`;
   glyphButton.textContent = `glyphs: ${state.glyphs ? 'shape' : 'shade'}`;
-  $('vary').textContent = `vary #${state.obj}`;
-  $('meaning').textContent = `${state.flower.name} — ${state.flower.meaning}`;
+  $('vary').textContent = flowerMode ? `vary #${state.obj}` : 'shuffle';
+  $('meaning').textContent = flowerMode ? `${state.flower.name} — ${state.flower.meaning}` : state.note;
 }
 
 rampButton.onclick = () => {
@@ -121,7 +169,9 @@ glyphButton.onclick = () => {
   renderControls();
 };
 $('vary').onclick = () => {
-  state.obj += 1;
+  // Flower: the next variant. Bouquet: a new seed, so a new arrangement.
+  if (state.mode === 'flower') state.obj += 1;
+  else state.seed = (state.seed + 0x9e3779b9) >>> 0;
   refresh();
 };
 detailInput.oninput = () => {
