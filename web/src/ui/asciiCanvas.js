@@ -1,8 +1,15 @@
 // Browser view for the ASCII engine: fits a character grid to a <canvas>,
 // draws coloured runs, and turns pointer/touch/wheel input into an orbit.
+// With label groups set, it also lays out and draws labels each frame,
+// dims everything outside a highlighted group, and reports taps.
 import { clampCamera, frameDistance, makeView, unprojectCell } from '../engine/math.js';
 import { requiredDetail } from '../engine/detail.js';
-import { buildPaletteCss, charAt, createGrid, hitTest, RAMPS, render } from '../engine/raster.js';
+import {
+  buildDimCss, buildOverlayCss, buildPaletteCss, cellCss, charAt, createGrid, hitTest, RAMPS, render,
+} from '../engine/raster.js';
+import {
+  createLabelState, DESKTOP_MIN_COLS, GUTTER, layoutLabels, overlayHit,
+} from '../engine/labels.js';
 import { toText } from '../engine/export.js';
 
 export const FONT_FAMILY = 'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
@@ -14,6 +21,11 @@ const MAX_SPIN = 6; // rad/s cap on flick speed
 const FLICK_WINDOW_MS = 80; // a pause longer than this before release means "no flick"
 const IDLE_MS = 2500;
 const AUTO_ROTATE = 0.25; // radians per second
+const TAP_SLOP = 6; // CSS px a pointer may move and still count as a tap
+
+const overlayChar = (code) => String.fromCharCode(code);
+const dimCss = buildDimCss();
+const overlayCss = buildOverlayCss();
 
 /**
  * @param {HTMLCanvasElement} canvas
@@ -24,7 +36,8 @@ const AUTO_ROTATE = 0.25; // radians per second
  * @param {ReturnType<import('../engine/sample.js').computeBounds>} o.bounds everything; sets the zoom-out limit
  * @param {ReturnType<import('../engine/sample.js').computeBounds>} [o.focus] what to frame initially (defaults to bounds)
  * @param {string} [o.ramp]
- * @param {(hit: ReturnType<typeof hitTest>) => void} [o.onHover]
+ * @param {(hit: ReturnType<typeof hitTest>, group: number) => void} [o.onHover] group: label group under the pointer, or -1
+ * @param {(hit: ReturnType<typeof hitTest>, group: number) => void} [o.onTap] a press and release without dragging
  * @param {(stats: object) => void} [o.onStats]
  * @param {boolean} [o.still] never auto-rotate (reproducible screenshots)
  * @param {import('../engine/raster.js').RenderOptions & { cool?: boolean }} [o.renderOptions]
@@ -46,6 +59,20 @@ export function createAsciiView(canvas, o) {
   let detailBias = o.detailBias ?? 1;
   let level = o.detail ?? 1;
   let pendingLevel = 0;
+
+  // Labels: groups from groupObjects, state carried between frames, the
+  // highlighted group and its members, and the last overlay drawn.
+  /** @type {import('../bouquet/groups.js').LabelGroup[] | null} */
+  let groups = null;
+  let labelState = createLabelState(0);
+  /** @type {Map<number, number>} obj → group index */
+  let groupOfObj = new Map();
+  let highlight = -1;
+  /** @type {Set<number> | null} */
+  let highlightObjs = null;
+  /** @type {import('../engine/labels.js').Overlay | null} */
+  let overlay = null;
+  const gutters = () => groups !== null && grid.W >= DESKTOP_MIN_COLS;
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let grid = createGrid(1, 1);
@@ -92,7 +119,9 @@ export function createAsciiView(canvas, o) {
 
   /** Sets zoom limits from the bounds; optionally snaps the camera to the focus. */
   function reframe(snap) {
-    const aspect = (grid.W * cellW) / (grid.H * cellH);
+    // With gutters, the bouquet is framed into the columns between them.
+    const cols = gutters() ? grid.W - 2 * GUTTER : grid.W;
+    const aspect = (cols * cellW) / (grid.H * cellH);
     const focusD = frameDistance(focus, camera.fov, aspect);
     minDistance = focusD * 0.3;
     maxDistance = frameDistance(bounds, camera.fov, aspect) * 1.5;
@@ -108,30 +137,38 @@ export function createAsciiView(canvas, o) {
   function draw() {
     const t0 = performance.now();
     render(cloud, camera, grid, renderOptions);
+    overlay = groups ? layoutLabels(grid, camera, groups, labelState, { highlight }) : null;
     const t1 = performance.now();
 
     ctx.fillStyle = BACKGROUND;
     ctx.fillRect(0, 0, cssW, cssH);
     ctx.font = `${fontSize}px ${FONT_FAMILY}`;
     ctx.textBaseline = 'top';
-    const { W, H, invZ, key } = grid;
-    let style = -1;
+    const { W, H, invZ } = grid;
+    const och = overlay?.ch;
+    // Colour of cell i, or null where nothing is drawn.
+    const colourAt = (i) => {
+      if (och?.[i]) return overlayCss[overlay.style[i]];
+      if (invZ[i] === 0) return null;
+      return cellCss(grid, i, paletteCss, dimCss, highlightObjs);
+    };
+    const charOf = (i) => (och?.[i] ? overlayChar(och[i]) : charAt(grid, i, ramp));
+    let style = null;
     for (let r = 0; r < H; r++) {
       const y = originY + r * cellH;
       let c = 0;
       while (c < W) {
-        const i = r * W + c;
-        if (invZ[i] === 0) { c++; continue; }
-        const k = key[i];
+        const colour = colourAt(r * W + c);
+        if (colour === null) { c++; continue; }
         let run = '';
         const start = c;
-        while (c < W && invZ[r * W + c] !== 0 && key[r * W + c] === k) {
-          run += charAt(grid, r * W + c, ramp);
+        while (c < W && colourAt(r * W + c) === colour) {
+          run += charOf(r * W + c);
           c++;
         }
-        if (k !== style) {
-          ctx.fillStyle = paletteCss[k];
-          style = k;
+        if (colour !== style) {
+          ctx.fillStyle = colour;
+          style = colour;
         }
         ctx.fillText(run, originX + start * cellW, y);
       }
@@ -214,9 +251,23 @@ export function createAsciiView(canvas, o) {
 
   // ---- input --------------------------------------------------------------------
 
-  /** @type {Map<number, { x: number, y: number }>} */
+  /** @type {Map<number, { x: number, y: number, x0: number, y0: number }>} */
   const pointers = new Map();
   let pinchStart = 0, pinchDistance = 0;
+  let pinched = false; // two fingers touched during this gesture: not a tap
+
+  /** Label group under a cell: a label or line first, then a flower. */
+  const groupAt = (col, row) => {
+    if (!groups) return -1;
+    const g = overlay ? overlayHit(overlay, col, row) : -1;
+    if (g >= 0) return g;
+    const hit = hitTest(grid, col, row);
+    return hit ? (groupOfObj.get(hit.obj) ?? -1) : -1;
+  };
+  const report = (fn, e) => {
+    const [col, row] = cellAt(e);
+    fn?.(hitTest(grid, col, row), groupAt(col, row));
+  };
 
   const cellAt = (e) => {
     const rect = canvas.getBoundingClientRect();
@@ -229,20 +280,21 @@ export function createAsciiView(canvas, o) {
 
   function onDown(e) {
     canvas.setPointerCapture(e.pointerId);
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
+    if (pointers.size > 1) pinched = true;
     velYaw = velPitch = 0;
     lastInput = performance.now();
     if (pointers.size === 2) {
       pinchStart = pinchSpan();
       pinchDistance = camera.distance;
     }
-    if (e.pointerType !== 'mouse') o.onHover?.(hitTest(grid, ...cellAt(e)));
+    if (e.pointerType !== 'mouse') report(o.onHover, e);
   }
 
   function onMove(e) {
     const p = pointers.get(e.pointerId);
     if (!p) {
-      o.onHover?.(hitTest(grid, ...cellAt(e)));
+      report(o.onHover, e);
       return;
     }
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
@@ -269,7 +321,12 @@ export function createAsciiView(canvas, o) {
   }
 
   function onUp(e) {
+    const p = pointers.get(e.pointerId);
     pointers.delete(e.pointerId);
+    const tap = p && !pinched && e.type === 'pointerup'
+      && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < TAP_SLOP;
+    if (pointers.size === 0) pinched = false;
+    if (tap) report(o.onTap, e);
     if (pointers.size < 2) pinchStart = 0;
     const now = performance.now();
     lastInput = now;
@@ -315,7 +372,7 @@ export function createAsciiView(canvas, o) {
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerup', onUp);
   canvas.addEventListener('pointercancel', onUp);
-  canvas.addEventListener('pointerleave', (e) => { if (!pointers.has(e.pointerId)) o.onHover?.(null); });
+  canvas.addEventListener('pointerleave', (e) => { if (!pointers.has(e.pointerId)) o.onHover?.(null, -1); });
   canvas.addEventListener('wheel', onWheel, { passive: false });
 
   const resizeObserver = new ResizeObserver(fit);
@@ -355,9 +412,35 @@ export function createAsciiView(canvas, o) {
       ramp = next;
       dirty = true;
     },
+    /**
+     * Label groups to lay out each frame (from groupObjects), or null for no
+     * labels. Clears the highlight and the carried label state.
+     * @param {import('../bouquet/groups.js').LabelGroup[] | null} next
+     */
+    setLabels(next) {
+      groups = next && next.length ? next : null;
+      labelState = createLabelState(groups?.length ?? 0);
+      groupOfObj = new Map((groups ?? []).flatMap((g) => g.objs.map((obj) => [obj, g.index])));
+      highlight = -1;
+      highlightObjs = null;
+      overlay = null;
+      reframe(false);
+      dirty = true;
+    },
+    /** Highlights one label group (-1 = none): its flowers keep their colour, the rest dims. */
+    setHighlight(group) {
+      const g = groups?.[group];
+      highlight = g ? group : -1;
+      highlightObjs = g ? new Set(g.objs) : null;
+      dirty = true;
+    },
+    /** The overlay drawn last frame, or null. */
+    get overlay() { return overlay; },
+    /** 'gutters' on wide grids, 'markers' on narrow ones; null without labels. */
+    get labelMode() { return groups ? (gutters() ? 'gutters' : 'markers') : null; },
     /** Re-renders on the next frame (e.g. after changing the camera). */
     invalidate() { dirty = true; },
-    toText: () => toText(grid, ramp),
+    toText: () => toText(grid, ramp, { overlay }),
     destroy() {
       cancelAnimationFrame(raf);
       resizeObserver.disconnect();

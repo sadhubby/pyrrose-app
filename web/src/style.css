@@ -16,7 +16,7 @@ body { font: 13px/1.4 var(--mono); }
 
 .lab {
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto 1fr auto auto;
   grid-template-columns: minmax(0, 1fr);
   height: 100dvh;
 }
@@ -94,7 +94,65 @@ button[aria-pressed="true"] { border-color: var(--ink); }
 .detail { display: flex; align-items: center; gap: 6px; color: var(--dim); white-space: nowrap; }
 .detail input { width: 90px; accent-color: var(--accent); }
 
+/* Phone legend under the canvas: one row per label group, numbered as on the bouquet. */
+.legend {
+  grid-area: 3 / 1;
+  list-style: none;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line);
+  max-height: 30dvh;
+  overflow: auto;
+}
+.legend[hidden] { display: none; }
+.legend button, .sr-list button {
+  border: 0;
+  width: 100%;
+  text-align: left;
+  padding: 4px 2px;
+}
+.legend .num { display: inline-block; min-width: 2.4ch; color: #fff4dc; font-weight: 600; }
+.legend .meaning { color: #c9a868; }
+.legend button.dim, .legend button.dim .num, .legend button.dim .meaning { color: var(--dim); }
+
+/* The same list for screen readers; it shows itself when a key moves focus into it. */
+.sr-list {
+  grid-area: 2 / 1;
+  align-self: end;
+  justify-self: start;
+  list-style: none;
+  padding: 8px 12px;
+  background: rgb(20 17 15 / 0.94);
+  border: 1px solid var(--line);
+}
+.sr-list:not(:focus-within) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Info card: a modal dialog over the corner, the bouquet still visible. */
+.info {
+  margin: auto 16px 64px auto;
+  width: min(320px, calc(100% - 32px));
+  padding: 16px 18px 12px;
+  color: var(--ink);
+  background: rgb(20 17 15 / 0.96);
+  border: 1px solid var(--dim);
+  border-radius: 6px;
+  font: 13px/1.5 var(--mono);
+}
+.info::backdrop { background: transparent; }
+.info h2 { font-size: 16px; color: #f0e4ce; }
+.info .sci { font-style: italic; color: var(--dim); margin-bottom: 8px; }
+.info .meaning { color: #c9a868; font-size: 14px; }
+.info #info-general { margin-top: 4px; }
+.info button { margin-top: 12px; }
+
 @media (max-width: 600px) {
+  .info { margin: auto auto 12px; }
   .bar { gap: 6px 10px; padding: 8px 10px; font-size: 12px; }
   /* Each header row scrolls sideways on its own instead of widening the page. */
   header.bar > * { max-width: 100%; }
