@@ -1,6 +1,6 @@
 # Bouquet format (version 2)
 
-Status: In progress (B1 complete: round and posy. B2: trailing vines, cascade, Biedermeier and accents done; lab pass and docs next)
+Status: Complete (B1 and B2: all four shapes, vines and accents)
 Last updated: 2026-12-04
 
 ## Overview
