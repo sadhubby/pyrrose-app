@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-04
 
-Extras are everything in a bouquet that isn't a flower. There are three kinds:
+Extras are everything in a bouquet that isn't a flower. There are four kinds:
 
 - **Greenery and filler** (eucalyptus, fern, baby's breath) are placed like
   flowers: they get a slot from `arrange.js`, a stem through the binding
@@ -11,6 +11,8 @@ Extras are everything in a bouquet that isn't a flower. There are three kinds:
   but on the front rim, and their trail hangs down over the wrap.
 - **Finishing** (wrap, ribbon) is built once per bouquet in world space,
   around the binding point, from the layout's `wrapFrame`.
+- **Accents** (pearls, brooch, charm) are finishing too, chosen by id in
+  the bouquet's `accents` list.
 
 The reference examples are `web/src/extras/eucalyptus.js` (greenery),
 `babysBreath.js` (filler with a bloom-like spray), `ivy.js` (a vine, with
@@ -50,14 +52,23 @@ since hanging foliage faces outward. Defaults for all three let a lone vine
 render in tests. Tag tassels and flowers as `PART.petal`.
 
 **Finishing** takes `{ detail, obj, variant, frame, params }`, where
-`params` is `{ id }` for a wrap and `{ id, style, wrapped }` for a ribbon.
+`params` is `{ id }` for a wrap, `{ id, style, wrapped }` for a ribbon and
+`{ id, wrapped, ribbon }` for an accent.
 It works in world space:
 - the binding point is the origin
 - the bow faces +z
 - `wrapRadius(frame, y)` gives the paper's smooth outline, for anything that
   sits on the wrap
+- `ribbonRadius` and `knotFront` (`ribbon.js`) give where the band and the
+  bow's knot are
+- `onHandle(frame, y, azimuth, wrapped, lift)` (`handle.js`) gives a point
+  on the handle below the binding, with its outward normal and upward
+  tangent, on the wrap or on the bare stem fan. Use it for anything that
+  rests against the handle.
 
-Use `PART.paper` or `PART.ribbon`.
+Use `PART.paper`, `PART.ribbon` or `PART.accent`. Small parts such as beads
+and stones are below one character at bouquet framing, so make them a
+distinct colour rather than relying on their shape.
 
 `palette(rgb)` receives the chosen colour for a wrap or ribbon. Greenery,
 filler and vines have fixed colours and ignore it.
@@ -65,11 +76,12 @@ filler and vines have fixed colours and ignore it.
 ## 2. Register it
 
 - Add it to `EXTRA_RECIPES` in `web/src/extras/index.js`. Set
-  `finishing: true` for a wrap or ribbon.
+  `finishing: true` for a wrap, ribbon or accent.
 - Add an entry to `web/src/catalog/extras.json`:
   - greenery, filler and trailing: `id`, `name`, `kind`, `headRadius`,
     `stem: { wobble, nod }`, `meaning` and `recipe`
   - wraps and ribbons: `defaultColor` (and `styles` for ribbons)
+  - accents: `id`, `name`, `kind: "accent"` and `recipe`
 
   `headRadius` is part of the layout contract
   (`docs/architecture/bouquet-format.md`). Once real bouquets have been sent,

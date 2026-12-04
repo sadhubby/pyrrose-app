@@ -122,9 +122,9 @@ The viewer stores only choices plus a `seed`. Positions are recomputed determini
 - **Cascade:** a round top, with trailing vines on Bézier curves hanging down the front in a teardrop shape.
 - **Biedermeier:** concentric rings, one flower entry per ring, outward in the order they were added; heads are lifted to one even dome.
 - **Finishing:** the wrap is a cone with a crinkle-noise normal for kraft or tissue paper, or bare stems. The ribbon is a band at the binding point, plus a bow or long tails. Accents:
-  - pearls: dotted strand
-  - brooch: bright cluster at the binding point
-  - charm: tag hanging from the ribbon
+  - pearls: a strand spiralling down the handle (wound round the tie on bare stems)
+  - brooch: a faceted jewel cluster pinned on the bow's knot
+  - charm: a gold heart locket on a chain from the ribbon, resting on the handle
 
 **Catalog (`catalog/flowers.json`).** The existing `id`, `name`, `scientificName`, `meaning` and `accent` fields carry over. `parts`, `procedural` and `model` are replaced by:
 - `recipe` plus params

@@ -185,3 +185,48 @@ describe('presets', () => {
     },
   );
 });
+
+describe('accents', () => {
+  const withAccents = (wrap, ribbon = { id: 'satin', style: 'bow' }) => valid({
+    seed: 5, stems: [{ flower: 'rose', color: 'red', count: 5 }], wrap, ribbon, accents: ['pearls', 'brooch', 'charm'],
+  });
+  const pointsOf = (built, obj) => {
+    const out = [];
+    for (let i = 0; i < built.cloud.n; i++) if (built.cloud.obj[i] === obj) out.push([...built.cloud.pos.subarray(i * 3, i * 3 + 3)]);
+    return out;
+  };
+
+  it('numbers each accent after the ribbon, in the order given', () => {
+    const { objects } = buildBouquet(withAccents({ id: 'kraft' }), catalogs, { detail: 0.5 });
+    expect(objects.slice(-3).map((o) => [o.kind, o.id, o.obj])).toEqual([['accent', 'pearls', 8], ['accent', 'brooch', 9], ['accent', 'charm', 10]]);
+  });
+
+  it('pins the brooch in front of the bow, and rests pearls and charm outside the wrap below the binding', () => {
+    const built = buildBouquet(withAccents({ id: 'kraft' }), catalogs, { detail: 0.5 });
+    const frame = built.layout.wrapFrame;
+    const ribbonFront = Math.max(...pointsOf(built, 7).filter((p) => Math.abs(p[0]) < 0.03 && Math.abs(p[1]) < 0.03).map((p) => p[2]));
+    expect(Math.max(...pointsOf(built, 9).map((p) => p[2]))).toBeGreaterThan(ribbonFront);
+    for (const obj of [8, 10]) {
+      for (const [x, y, z] of pointsOf(built, obj)) {
+        expect(y).toBeLessThan(-0.05);
+        expect(y).toBeGreaterThan(frame.bottom.y);
+        // Outside the smooth wrap outline (pleats aside).
+        const t = Math.min(1, y / frame.bottom.y) ** 1.4;
+        expect(Math.hypot(x, z)).toBeGreaterThan(frame.waist.r + (frame.bottom.r - frame.waist.r) * t - 0.01);
+      }
+    }
+  });
+
+  it('winds the pearls round the binding when there is no wrap', () => {
+    const built = buildBouquet(withAccents({ id: 'none' }), catalogs, { detail: 0.5 });
+    const pearls = built.objects.find((o) => o.id === 'pearls').obj;
+    for (const [, y] of pointsOf(built, pearls)) expect(Math.abs(y)).toBeLessThan(0.08);
+  });
+
+  it('adds one palette block per accent', () => {
+    const plain = buildBouquet(valid({ seed: 5, stems: [{ flower: 'rose', color: 'red', count: 5 }] }), catalogs, { detail: 0.5 });
+    const built = buildBouquet(withAccents({ id: 'kraft' }), catalogs, { detail: 0.5 });
+    expect(built.palette.length).toBeGreaterThan(plain.palette.length);
+    for (let i = 0; i < built.cloud.n; i++) expect(built.palette[built.cloud.pal[i]]).toBeTruthy();
+  });
+});

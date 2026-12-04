@@ -1,6 +1,6 @@
 # Bouquet format (version 2)
 
-Status: In progress (B1 complete: round and posy. B2: trailing vines, cascade and Biedermeier done; accents next)
+Status: In progress (B1 complete: round and posy. B2: trailing vines, cascade, Biedermeier and accents done; lab pass and docs next)
 Last updated: 2026-12-04
 
 ## Overview
@@ -28,7 +28,8 @@ Normalisation, so equal bouquets serialise to identical JSON:
   - a kraft wrap and a satin bow, in their catalog colours
 - Keys come out in one fixed order, and colours are lower-cased.
 - `trailing` and `accents` are always present as lists, empty when unused.
-  `accents` is still rejected until B2 adds them.
+- `accents` is a list of accent ids (`pearls`, `brooch`, `charm`), each at
+  most once, kept in the order given. `null` counts as none.
 - `note` and `song` are left out entirely when empty.
 - Text: names (`to`, `from`) collapse whitespace and control characters into
   single spaces. Messages keep line breaks (CRLF becomes LF) and lose other
@@ -140,8 +141,9 @@ stem with its recipe, and appends everything into one cloud. It returns:
 
 Contract:
 - **`obj` is the placement's `obj`**, so `hitTest` on the grid maps straight
-  to `objects`. The wrap and then the ribbon follow the stems as the next
-  two numbers. A `"none"` wrap or ribbon adds no object.
+  to `objects`. The wrap, the ribbon, then each accent in list order follow
+  the stems as the next numbers. A `"none"` wrap or ribbon adds no object,
+  so the numbers close up.
 - **Palette blocks:** one per kind + id + colour, shared by every stem that
   uses it, appended at `palOffset`. Index 0 of each block is unused, because
   recipes number their palettes from 1. More than 256 entries throws.
@@ -152,6 +154,19 @@ Contract:
   - seed its variation from `variant`, not from `obj`
 
   A lone flower omits all four and behaves exactly as before.
+- **Accents** are finishing pieces, built in world space from the
+  `wrapFrame` like the wrap and ribbon. They receive `wrapped` and the
+  ribbon's id, because where they sit depends on both:
+  - **pearls:** with a wrap, about 2.5 turns spiralling down the skirt from
+    just under the ribbon. With bare stems, two turns round the tie,
+    riding on the stem fan.
+  - **brooch:** pinned front-centre on the bow's knot, or on the band (or
+    bare tie) when there is no ribbon. It tips up 12°.
+  - **charm:** a gold heart locket on a 0.13 chain from the band's lower
+    edge, about 50° right of the front so it clears the tails, lying on the
+    skirt (or the stem fan).
+  The bare stem fan is modelled as radius `0.06 + 0.9·depth`, measured on
+  the presets.
 - **Clipping:** points below the cut line are dropped while appending
   (`appendCloud`'s `clipBelowY`), which gives the stems a level cut. Vines
   are not clipped: their trails may hang below it.
@@ -199,9 +214,14 @@ building to a worker or spread it over several idle callbacks.
   vines. Real cascades fall well below the hand.
 - **Duplicate entries are rejected, not merged.** Merging would change the
   entry order, and the layout depends on that order.
-- **Features not built yet are named in their errors** ("accents are
-  coming in B2"), so the creator can show them as disabled rather than
-  unknown. All four shapes are now built.
+- **Accents have no colour or meaning in v1.** They are ids only. Pearls,
+  gold and crystal are what people expect, and floriography doesn't cover
+  jewellery. A colour can be added later as an optional field without
+  breaking stored bouquets.
+- **Accents rest on the handle, never through it.** The charm and pearls
+  follow the wrap's outline, or the fan of bare stems, which flares as fast
+  as the skirt does. The first bare-stem pearls were wound at the ribbon's
+  radius and were buried among the stems.
 - **A Biedermeier's ring order is the entry order.** The sender chooses the
   stripes by the order they add flowers; two colours of one flower are two
   entries, so they make two rings. Filler rings come after the flower

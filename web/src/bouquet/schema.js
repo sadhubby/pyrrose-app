@@ -46,7 +46,7 @@ const TOP_KEYS = [
  * @property {ExtraEntry[]} trailing
  * @property {{ id: string, color?: string }} wrap
  * @property {{ id: string, color?: string, style?: 'bow' | 'tails' }} ribbon
- * @property {[]} accents                B2
+ * @property {string[]} accents          accent ids, each at most once
  * @property {{ to?: string, from?: string, message?: string }} [note]
  * @property {{ spotifyTrackId: string }} [song]
  *
@@ -100,7 +100,7 @@ export function validateBouquet(input, { flowers, extras }, { randomSeed = defau
   if (shape === 'cascade' && Array.isArray(input.trailing ?? []) && trailing.length === 0) {
     fail('trailing', 'a cascade needs at least one trailing vine');
   }
-  later(input.accents, 'accents', 'accents are', fail);
+  const accents = accentList(input.accents, extras, fail);
 
   const wrap = finishing(input.wrap, 'wrap', { id: 'kraft' }, extras, fail);
   const ribbon = finishing(input.ribbon, 'ribbon', { id: 'satin', style: 'bow' }, extras, fail);
@@ -111,7 +111,7 @@ export function validateBouquet(input, { flowers, extras }, { randomSeed = defau
   /** @type {Bouquet} */
   const bouquet = {
     version, layoutVersion, seed, shape, stems, filler, greenery,
-    trailing, wrap, ribbon, accents: [],
+    trailing, wrap, ribbon, accents,
     ...(note && { note }),
     ...(song && { song }),
   };
@@ -252,10 +252,24 @@ function songOf(value, fail) {
   return { spotifyTrackId: id };
 }
 
-function later(value, path, what, fail) {
-  if (value === undefined) return;
-  if (!Array.isArray(value)) fail(path, 'must be a list');
-  else if (value.length) fail(path, `${what} coming in B2`);
+/** Accents: a list of accent ids, e.g. ["pearls", "brooch"], each at most once. */
+function accentList(value, extras, fail) {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) {
+    fail('accents', 'must be a list');
+    return [];
+  }
+  const out = [];
+  value.forEach((id, i) => {
+    const path = `accents[${i}]`;
+    const extra = extras.find((e) => e.id === id);
+    if (!extra) return fail(path, `unknown accent ${quote(id)}`);
+    if (extra.kind !== 'accent') return fail(path, `"${extra.id}" is ${extra.kind}, not an accent`);
+    const seen = out.indexOf(extra.id);
+    if (seen >= 0) return fail(path, `duplicates accents[${value.indexOf(id)}]`);
+    out.push(extra.id);
+  });
+  return out;
 }
 
 function countOf(value, path, fail) {

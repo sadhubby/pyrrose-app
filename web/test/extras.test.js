@@ -15,7 +15,9 @@ function build(entry, { detail = 1, obj = 0, variant = 1, style = 'bow' } = {}) 
   const recipe = EXTRA_RECIPES[entry.recipe];
   const cloud = createCloud();
   if (recipe.finishing) {
-    const params = { id: entry.id, ...(entry.kind === 'ribbon' && { style, wrapped: true }) };
+    const params = { id: entry.id,
+      ...(entry.kind === 'ribbon' && { style, wrapped: true }),
+      ...(entry.kind === 'accent' && { wrapped: true, ribbon: 'satin' }) };
     recipe.build(cloud, { detail, obj, variant, frame: FRAME, params });
   } else {
     recipe.build(cloud, { detail, obj, variant, stem: entry.stem });
@@ -107,7 +109,7 @@ describe.each(extrasCatalog.extras)('$name ($kind)', (entry) => {
   // Text snapshot: any change to the look shows up as a diff.
   it('renders the expected ASCII', () => {
     const { cloud } = build(entry, { detail: 1 });
-    const b = computeBounds(cloud, entry.kind === 'wrap' || entry.kind === 'ribbon' ? undefined : (p) => p !== PART.stem);
+    const b = computeBounds(cloud, ['wrap', 'ribbon', 'accent'].includes(entry.kind) ? undefined : (p) => p !== PART.stem);
     const grid = createGrid(72, 32, 0.5);
     render(cloud, createCamera({ target: b.center, yaw: 0.5, pitch: 0.3, distance: Math.max(...b.size) * 2.4 }), grid);
     expect(`\n${toText(grid, RAMPS.classic)}\n`).toMatchSnapshot();

@@ -10,6 +10,9 @@
     { "id": "kraft", "name": "Kraft paper", "kind": "wrap", "defaultColor": "#c8a27a", "recipe": "wrap" },
     { "id": "tissue", "name": "Tissue paper", "kind": "wrap", "defaultColor": "#f3e3e8", "recipe": "wrap" },
     { "id": "satin", "name": "Satin ribbon", "kind": "ribbon", "defaultColor": "#e3859c", "styles": ["bow", "tails"], "recipe": "ribbon" },
-    { "id": "twine", "name": "Twine", "kind": "ribbon", "defaultColor": "#b89a6e", "styles": ["bow", "tails"], "recipe": "ribbon" }
+    { "id": "twine", "name": "Twine", "kind": "ribbon", "defaultColor": "#b89a6e", "styles": ["bow", "tails"], "recipe": "ribbon" },
+    { "id": "pearls", "name": "Pearl strand", "kind": "accent", "recipe": "pearls" },
+    { "id": "brooch", "name": "Brooch", "kind": "accent", "recipe": "brooch" },
+    { "id": "charm", "name": "Heart charm", "kind": "accent", "recipe": "charm" }
   ]
 }

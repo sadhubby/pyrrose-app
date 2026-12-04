@@ -92,6 +92,7 @@ export const PRESETS = [
       trailing: [{ id: 'ivy', count: 3 }, { id: 'jasmine', count: 3 }],
       wrap: { id: 'none' },
       ribbon: { id: 'satin', style: 'tails' },
+      accents: ['pearls', 'brooch'],
     },
   },
   {
@@ -110,6 +111,7 @@ export const PRESETS = [
       greenery: [{ id: 'eucalyptus', count: 7 }],
       wrap: { id: 'tissue' },
       ribbon: { id: 'satin', style: 'bow' },
+      accents: ['pearls', 'charm'],
     },
   },
   {

@@ -14,6 +14,25 @@ const WIDTH = 0.09;   // satin ribbon width in the bow and tails
 const CORD = 0.014;   // twine radius
 const BARE = 0.06;    // radius around bare stems (no wrap)
 
+/**
+ * Radius of the ribbon's centre at height y: on the wrap's outline, or
+ * around bare stems. Accents sit on this.
+ * @param {import('../bouquet/arrange.js').Layout['wrapFrame']} frame
+ * @param {{ id?: string, wrapped?: boolean }} [o]
+ */
+export function ribbonRadius(frame, y, { id = 'satin', wrapped = true } = {}) {
+  return (wrapped === false ? BARE : wrapRadius(frame, y)) + (id === 'twine' ? CORD : 0.012);
+}
+
+/** Front of the bow's knot, where a brooch is pinned. */
+export function knotFront(frame, o = {}) {
+  const twine = o.id === 'twine';
+  return ribbonRadius(frame, 0, o) + (twine ? 0.016 + 0.026 : 0.045 + 0.05);
+}
+
+/** Half-height of the satin band. */
+export const BAND_HALF = BAND;
+
 /** @param {number[]} [rgb] */
 export function ribbonPalette(rgb = [227, 133, 156]) {
   const p = [];
@@ -34,7 +53,7 @@ export function buildRibbon(cloud, { detail = 1, obj = 0, variant = 0, frame, pa
   const style = params.style ?? 'bow';
   const tag = { pal: PAL.ribbon, part: PART.ribbon, obj };
   const knotTag = { pal: PAL.knot, part: PART.ribbon, obj };
-  const radiusAt = (y) => (params.wrapped === false ? BARE : wrapRadius(frame, y)) + (twine ? CORD : 0.012);
+  const radiusAt = (y) => ribbonRadius(frame, y, params);
 
   // Band or winding.
   if (twine) {

@@ -14,7 +14,7 @@ const MAX_PALETTE = 256;
 /**
  * @typedef {object} BouquetObject
  * @property {number} obj
- * @property {'flower' | 'filler' | 'greenery' | 'trailing' | 'wrap' | 'ribbon'} kind
+ * @property {'flower' | 'filler' | 'greenery' | 'trailing' | 'wrap' | 'ribbon' | 'accent'} kind
  * @property {string} id
  * @property {string} name
  * @property {string} [colorId]
@@ -93,10 +93,14 @@ export function buildBouquet(bouquet, catalogs, { detail = 1 } = {}) {
     });
   }
 
-  // Wrap and ribbon, built in world space around the binding, numbered after the stems.
+  // Wrap, ribbon and accents, built in world space around the binding,
+  // numbered after the stems.
   let nextObj = layout.placements.length + 1;
-  for (const kind of /** @type {const} */ (['wrap', 'ribbon'])) {
-    const spec = bouquet[kind];
+  const finishing = [
+    ['wrap', bouquet.wrap], ['ribbon', bouquet.ribbon],
+    ...(bouquet.accents ?? []).map((id) => ['accent', { id }]),
+  ];
+  for (const [kind, spec] of finishing) {
     if (!spec || spec.id === 'none') continue;
     const entry = catalogs.extras.find((e) => e.kind === kind && e.id === spec.id);
     const recipe = EXTRA_RECIPES[entry.recipe];
@@ -105,8 +109,11 @@ export function buildBouquet(bouquet, catalogs, { detail = 1 } = {}) {
       continue;
     }
     const obj = nextObj++;
-    const offset = paletteBlock(`${kind}|${spec.id}|${spec.color}`, () => recipe.palette(hexToRgb(spec.color)));
-    const params = { id: spec.id, ...(kind === 'ribbon' && { style: spec.style, wrapped: bouquet.wrap.id !== 'none' }) };
+    const offset = paletteBlock(`${kind}|${spec.id}|${spec.color}`, () => recipe.palette(spec.color && hexToRgb(spec.color)));
+    const wrapped = bouquet.wrap.id !== 'none';
+    const params = { id: spec.id,
+      ...(kind === 'ribbon' && { style: spec.style, wrapped }),
+      ...(kind === 'accent' && { wrapped, ribbon: bouquet.ribbon.id }) };
     const src = finishingCloud(recipe, kind, params, layout, bouquet.seed, detail);
     const before = cloud.n;
     appendCloud(cloud, src, { palOffset: offset, obj, clipBelowY: layout.cutY });

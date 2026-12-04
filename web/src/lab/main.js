@@ -1,7 +1,8 @@
 // Engine lab: one flower or a preset bouquet, orbitable, with knobs for
 // colour, ramp, glyphs and detail. URL: ?flower=&color=&obj=&ramp=soft
 // &yaw=&pitch=&dist=&still=1&detail=, ?mode=bouquet&preset=&seed=&shape=
-// &wrap=&ribbon=&style= for a bouquet (the last four override the preset),
+// &wrap=&ribbon=&style=&accents=pearls,brooch for a bouquet (all but preset
+// and seed override the preset; an empty accents= means none),
 // ?json=1 to open the JSON panel, and ?fx=-rim,-cavity,-glyphs,-cool to
 // switch effects off. The URL follows the controls, so a reload or a shared
 // link shows the same thing.
@@ -45,6 +46,8 @@ const state = {
   wrap: params.get('wrap'),
   ribbon: params.get('ribbon'),
   style: params.get('style'),
+  /** @type {string[] | null} */
+  accents: params.has('accents') ? params.get('accents').split(',').filter(Boolean) : null,
   /** @type {ReturnType<typeof validateBouquet> | null} */
   result: null,
   /** @type {object | null} */
@@ -84,6 +87,7 @@ function bouquetInput() {
     ...((state.ribbon || state.style) && {
       ribbon: ribbonId === 'none' ? { id: 'none' } : { id: ribbonId, style: state.style ?? p.ribbon?.style ?? 'bow' },
     }),
+    ...(state.accents && { accents: state.accents }),
   };
 }
 
@@ -172,7 +176,7 @@ function renderControls() {
     b.onclick = () => {
       state.mode = 'bouquet';
       state.preset = p;
-      Object.assign(state, { seed: null, shape: null, wrap: null, ribbon: null, style: null });
+      Object.assign(state, { seed: null, shape: null, wrap: null, ribbon: null, style: null, accents: null });
       refresh({ reset: true });
     };
     return b;
@@ -226,6 +230,18 @@ function renderBouquetControls() {
   });
   const ribbon = extrasCatalog.extras.find((e) => e.id === shown.ribbon?.id);
   choices($('ribbon-style'), (ribbon?.styles ?? []).map((s) => [s, s]), shown.ribbon?.style, (v) => { state.style = v; });
+  // Accents toggle on and off independently; each press adds or removes one.
+  const on = shown.accents ?? [];
+  $('accents').replaceChildren(...of('accent').map(([id, label]) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.setAttribute('aria-pressed', String(on.includes(id)));
+    b.onclick = () => {
+      state.accents = on.includes(id) ? on.filter((a) => a !== id) : [...on, id];
+      refresh();
+    };
+    return b;
+  }));
 
   const toggle = $('json-toggle');
   toggle.setAttribute('aria-expanded', String(state.showJson));
@@ -240,7 +256,7 @@ function renderBouquetControls() {
 function syncUrl() {
   const url = new URL(location.href);
   const q = url.searchParams;
-  for (const k of ['mode', 'flower', 'color', 'obj', 'preset', 'seed', 'shape', 'wrap', 'ribbon', 'style']) q.delete(k);
+  for (const k of ['mode', 'flower', 'color', 'obj', 'preset', 'seed', 'shape', 'wrap', 'ribbon', 'style', 'accents']) q.delete(k);
   if (state.mode === 'flower') {
     q.set('flower', state.flower.id);
     if (state.colorId) q.set('color', state.colorId);
@@ -250,6 +266,7 @@ function syncUrl() {
     q.set('preset', state.preset.id);
     q.set('seed', String(state.seed));
     for (const k of ['shape', 'wrap', 'ribbon', 'style']) if (state[k]) q.set(k, state[k]);
+    if (state.accents) q.set('accents', state.accents.join(','));
   }
   if (url.href !== location.href) history.replaceState(null, '', url);
 }

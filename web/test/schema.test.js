@@ -130,7 +130,10 @@ describe('validateBouquet: rejections', () => {
     ['an unknown greenery', { ...base, greenery: [{ id: 'moss' }] }, 'greenery[0].id'],
     ['greenery used as a vine', { ...base, trailing: [{ id: 'fern' }] }, 'trailing[0].id'],
     ['an unknown vine', { ...base, trailing: [{ id: 'wisteria' }] }, 'trailing[0].id'],
-    ['accents', { ...base, accents: ['pearls'] }, 'accents'],
+    ['accents that are not a list', { ...base, accents: 'pearls' }, 'accents'],
+    ['an unknown accent', { ...base, accents: ['pearls', 'tiara'] }, 'accents[1]'],
+    ['a ribbon used as an accent', { ...base, accents: ['satin'] }, 'accents[0]'],
+    ['an accent listed twice', { ...base, accents: ['brooch', 'pearls', 'brooch'] }, 'accents[2]'],
     ['an unknown wrap', { ...base, wrap: { id: 'foil' } }, 'wrap.id'],
     ['a ribbon id used as wrap', { ...base, wrap: { id: 'satin' } }, 'wrap.id'],
     ['a bad colour', { ...base, wrap: { id: 'kraft', color: 'brown' } }, 'wrap.color'],
@@ -152,8 +155,9 @@ describe('validateBouquet: rejections', () => {
     expect(check({ ...base, shape: 'cascade', trailing: [{ id: 'ivy' }] }).ok).toBe(true);
   });
 
-  it('says B2 accents are coming', () => {
-    expect(check({ ...base, accents: ['pearls'] }).errors).toEqual([{ path: 'accents', message: 'accents are coming in B2' }]);
+  it('keeps accents in the order given', () => {
+    expect(check({ ...base, accents: ['charm', 'pearls', 'brooch'] }).bouquet.accents).toEqual(['charm', 'pearls', 'brooch']);
+    expect(check({ ...base, accents: null }).bouquet.accents).toEqual([]);
   });
 
   it('needs at least one trailing vine for a cascade', () => {
@@ -201,9 +205,10 @@ describe('catalogs', () => {
     const ids = extrasCatalog.extras.map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const e of extrasCatalog.extras) {
-      expect(['greenery', 'filler', 'trailing', 'wrap', 'ribbon']).toContain(e.kind);
+      expect(['greenery', 'filler', 'trailing', 'wrap', 'ribbon', 'accent']).toContain(e.kind);
       if (e.kind === 'wrap' || e.kind === 'ribbon') expect(e.defaultColor).toMatch(/^#[0-9a-f]{6}$/);
-      else expect(e.meaning).toBeTruthy();
+      // Plants carry a meaning; paper, ribbon and accents do not.
+      else if (e.kind !== 'accent') expect(e.meaning).toBeTruthy();
     }
   });
 });
