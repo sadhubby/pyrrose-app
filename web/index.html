@@ -23,8 +23,19 @@
         </label>
         <button id="copy" type="button">copy as text</button>
       </div>
+      <div id="bouquet-controls" class="group row" hidden>
+        <span class="dim">shape</span><span id="shape" class="group"></span>
+        <span class="dim">wrap</span><span id="wrap" class="group"></span>
+        <span class="dim">ribbon</span><span id="ribbon" class="group"></span>
+        <span id="ribbon-style" class="group"></span>
+        <button id="json-toggle" type="button" aria-controls="json" aria-expanded="false">json</button>
+      </div>
     </header>
     <canvas id="ascii" aria-label="ASCII rendering of a flower; drag to rotate"></canvas>
+    <aside id="json" class="json" hidden aria-label="Bouquet JSON and validation">
+      <p id="json-status"></p>
+      <pre id="json-text"></pre>
+    </aside>
     <footer class="bar foot">
       <span id="meaning"></span>
       <span id="status" class="dim">drag to orbit · scroll or pinch to zoom</span>

@@ -1,6 +1,6 @@
 # Bouquet format (version 2)
 
-Status: In progress (schema, layout v1, assembly, extras, daisy and sunflower done; lab controls in B1.6)
+Status: In progress (B1 complete: round and posy; B2 adds cascade, Biedermeier, trailing vines and accents)
 Last updated: 2026-12-04
 
 ## Overview
