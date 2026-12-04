@@ -20,6 +20,7 @@ const MAX_PALETTE = 256;
  * @property {string} [colorId]
  * @property {string} [colorMeaning]
  * @property {string} [meaning]
+ * @property {string} [scientificName]
  * @property {string} role
  * @property {number[]} anchor   world centre of the bloom, or of the object's
  *   foliage, paper or ribbon (label leader-line target)
@@ -88,6 +89,7 @@ export function buildBouquet(bouquet, catalogs, { detail = 1 } = {}) {
       name: entry.name ?? p.id,
       ...(color && { colorId: color.id, colorMeaning: color.meaning }),
       ...(entry.meaning && { meaning: entry.meaning }),
+      ...(entry.scientificName && { scientificName: entry.scientificName }),
       role: p.role,
       anchor: centreOf(cloud, before, cloud.n) ?? [...p.head],
     });
