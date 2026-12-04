@@ -5,6 +5,8 @@ import { buildRose, rosePalette } from './rose.js';
 import { buildTulip, tulipPalette } from './tulip.js';
 import { buildDaisy, daisyPalette } from './daisy.js';
 import { buildSunflower, sunflowerPalette } from './sunflower.js';
+import { buildPeony, peonyPalette } from './peony.js';
+import { buildRanunculus, ranunculusPalette } from './ranunculus.js';
 import { PART } from './parts.js';
 
 export { PART, PART_NAMES } from './parts.js';
@@ -21,6 +23,8 @@ export const RECIPES = {
   tulip: { build: buildTulip, palette: tulipPalette },
   daisy: { build: buildDaisy, palette: daisyPalette },
   sunflower: { build: buildSunflower, palette: sunflowerPalette },
+  peony: { build: buildPeony, palette: peonyPalette },
+  ranunculus: { build: buildRanunculus, palette: ranunculusPalette },
 };
 
 /**

@@ -63,6 +63,39 @@
         { "id": "golden", "hex": "#f4b400" },
         { "id": "lemon", "hex": "#f5dc4a" }
       ]
+    },
+    {
+      "id": "peony",
+      "name": "Peony",
+      "scientificName": "Paeonia lactiflora",
+      "meaning": "Bashfulness",
+      "accent": "#ee93ad",
+      "recipe": "peony",
+      "role": "focal",
+      "headRadius": 0.55,
+      "stem": { "wobble": 0.09, "nod": 14 },
+      "colors": [
+        { "id": "blush", "hex": "#ee93ad" },
+        { "id": "coral", "hex": "#f2866e" },
+        { "id": "white", "hex": "#f6efe8" }
+      ]
+    },
+    {
+      "id": "ranunculus",
+      "name": "Ranunculus",
+      "scientificName": "Ranunculus asiaticus",
+      "meaning": "Radiant charm",
+      "accent": "#f47a5a",
+      "recipe": "ranunculus",
+      "role": "secondary",
+      "headRadius": 0.32,
+      "stem": { "wobble": 0.14, "nod": 12 },
+      "colors": [
+        { "id": "coral", "hex": "#f47a5a" },
+        { "id": "pink", "hex": "#ea7f9f" },
+        { "id": "white", "hex": "#f5f0e6" },
+        { "id": "yellow", "hex": "#f5c842" }
+      ]
     }
   ]
 }

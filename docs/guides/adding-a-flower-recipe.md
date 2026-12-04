@@ -35,7 +35,7 @@ Building blocks from `parts.js` and `engine/sample.js`:
 
 | Helper | Use |
 | :- | :- |
-| `sheet({ length, width, widestAt, fullness, cup, curl, curlPower, reflex, roll, fold, serration, teeth, twist })` | petals, sepals, leaves: a surface that grows along +y |
+| `sheet({ length, width, widestAt, fullness, cup, curl, curlPower, reflex, roll, fold, serration, teeth, twist, ruffle, ruffles })` | petals, sepals, leaves: a surface that grows along +y |
 | `placement({ yaw, tilt, r0, at, spin })` | lean a sheet out by `tilt`, push it `r0` from the axis, turn it to `yaw`, move it to `at` |
 | `midrib(cloud, fn, length, detail, tag, xf, { from, to })` | a raised vein line along a leaf, in a darker tone |
 | `surface(cloud, fn, steps(len, detail), steps(width, detail), tag, xf)` | sample a sheet |
@@ -93,6 +93,15 @@ Shape tips:
 - `reflex` flares the last 40% of a petal outward.
 - `cup` curls the petal edges toward the centre.
 - `roll` rolls the edges near the tip back outward, as on open rose petals.
+- `ruffle` makes the rim wavy (`ruffles` waves across the width), as on
+  peony petals. The waves grow toward the rim, so the petal base stays smooth.
+- **Round, full blooms** (peony, ranunculus): start the middle petals higher
+  (`placement`'s `at`) and let the outer ones lean far out and then curl
+  hard back inward. Petals that only lean out leave a flat-topped cone, or
+  a flat underside seen from the side. Compare the bloom's height to its
+  width: a bomb peony is about 0.6, a ranunculus about 0.55.
+- Pale colours shade toward white at ASCII sizes. Pick a blush or pastel a
+  step deeper than the real flower, or it reads as white in a bouquet.
 - `fullness` above about 0.7 narrows the outline toward a soft point (tulip).
 - Use 2–3 palette tones (darker toward the centre) so the rings of petals
   read as rings.

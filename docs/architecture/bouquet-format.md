@@ -196,4 +196,6 @@ building to a worker or spread it over several idle callbacks.
 - **The extras' meanings** (eucalyptus = protection, fern = sincerity, baby's
   breath = everlasting love) are common modern ones. They still need
   checking against Greenaway (1884), as `docs/guides/bouquet-research.md`
-  recommends.
+  recommends. So do the B2 flowers' meanings: peony = bashfulness and
+  ranunculus = radiant charm, both written from memory of Greenaway's list
+  ("shame, bashfulness"; "you are radiant with charms").

@@ -41,6 +41,23 @@ export const PRESETS = [
     },
   },
   {
+    id: 'garden',
+    name: 'Peony garden',
+    bouquet: {
+      seed: 5150,
+      shape: 'round',
+      stems: [
+        { flower: 'peony', color: 'blush', count: 3 },
+        { flower: 'ranunculus', color: 'coral', count: 5 },
+        { flower: 'ranunculus', color: 'pink', count: 4 },
+      ],
+      filler: [{ id: 'babys-breath', count: 5 }],
+      greenery: [{ id: 'eucalyptus', count: 5 }],
+      wrap: { id: 'tissue' },
+      ribbon: { id: 'satin', style: 'bow' },
+    },
+  },
+  {
     id: 'mixed',
     name: 'Mixed (30 stems)',
     bouquet: {
