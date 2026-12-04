@@ -1,7 +1,7 @@
 # Pyrrose pivot: ASCII 3D bouquets (create → send → view)
 
 Status: In progress
-Last updated: 2026-12-04
+Last updated: 2026-12-05
 
 ## Context
 
@@ -29,7 +29,8 @@ pyrrose-app/
 ├── web/                          # renamed from viewer/; Vite multi-page app
 │   ├── index.html                # landing → "Make a bouquet"
 │   ├── create/index.html         # creator (PWA, mobile-first)
-│   ├── b/index.html              # recipient viewer: /b/?s=<slug>
+│   ├── b/index.html              # recipient viewer: /b/#1.<data> (Phase D), /b/?s=<slug> (Phase E)
+│   ├── lab/index.html            # engine lab
 │   ├── src/
 │   │   ├── engine/               # DOM-free ASCII renderer (runs in browser, Node, Deno)
 │   │   │   ├── math.js           # vec3, rotations, orbit camera, projection w/ cell aspect
@@ -46,8 +47,10 @@ pyrrose-app/
 │   │   ├── catalog/extras.json   # greenery, vines, fillers, wraps, ribbons, accents
 │   │   ├── ui/asciiCanvas.js     # draws grid to <canvas>, pointer/touch orbit + inertia
 │   │   ├── ui/spotify.js         # parse track link → id, embed iframe
-│   │   ├── creator/              # step screens + draft state (localStorage)
-│   │   ├── viewer/               # reveal, info card, legend
+│   │   ├── ui/labelsUi.js        # info card, phone legend, screen-reader list (lab + viewer)
+│   │   ├── share/link.js         # bouquet ⇄ URL fragment (deflate-raw, base64url)
+│   │   ├── creator/              # draft store, step rules, thumbnails, one module per step
+│   │   ├── viewer/               # recipient page (bare in D; reveal and styling in F)
 │   │   └── api/supabase.js       # get_bouquet RPC, send-bouquet call
 │   ├── test/                     # Vitest
 │   └── vite.config.js            # multi-page + vite-plugin-pwa
@@ -288,7 +291,7 @@ Drafts autosave to `localStorage`. `vite-plugin-pwa` adds the manifest and servi
 | A2 ✅ | **Quality pass**: supersampled shape characters, detail follows zoom, richer light, seeded variation. Done 2026-12-04, see [ascii-engine.md](ascii-engine.md) | Outlines read as lines; zooming into a bloom stays solid; 30 roses under 6 ms/frame |
 | B ✅ | **Bouquet**. B1 done 2026-12-04 on `feat/bouquet-b1`: natural variation, schema, round and posy layouts, assembly, eucalyptus, fern, baby's breath, wrap, ribbon, daisy, sunflower, lab bouquet mode; see [bouquet-format.md](bouquet-format.md). B2 done 2026-12-04 on `feat/bouquet-b2-more-flowers-and-shapes`: peony and ranunculus, lily and lavender, trailing vines, cascade, Biedermeier, accents | Same seed gives an identical grid; every shape renders with wrap and ribbon |
 | C ✅ | **Labels and interaction**: leader lines, gutters, mobile legend, tap → info card. Done 2026-12-04 on `feat/flower-labels-and-info-card`, see [bouquet-labels.md](bouquet-labels.md) | Labels never overlap and don't flicker while orbiting; hidden flowers dim |
-| D | **Creator PWA**: steps 1–6, drafts, Spotify preview, copy link | A bouquet built on a phone can be opened by link (local or Supabase) |
+| D ✅ | **Creator PWA**: steps 1–6, drafts, Spotify preview, copy link. Done 2026-12-05 on `feat/bouquet-creator-and-share-link`, see [bouquet-creator.md](bouquet-creator.md); the bouquet travels in the link's fragment until Phase E | A bouquet built on a phone can be opened by link (local or Supabase) |
 | E | **Backend**: migration 0002, `get_bouquet` RPC, `send-bouquet` + Resend + Turnstile | A real email arrives with the ASCII snapshot and a working link; anon can't list bouquets |
 | F | **Viewer polish**: reveal animation, message, Spotify embed, reduced motion | Full recipient flow on desktop and phone |
 | G | **Ship**: GitHub Pages action, PWA install, docs | Public URL works end to end |

@@ -14,7 +14,8 @@ Engine internals: docs/architecture/ascii-engine.md · new flowers: docs/guides/
 ## Commands
 
 - `cd web && npm install` — first-time setup
-- `cd web && npm run dev` — engine lab at http://localhost:4173 (also on LAN)
+- `cd web && npm run dev` — http://localhost:4173 (also on LAN): `/` landing, `/create/` creator, `/b/#…` recipient, `/lab/` engine lab
+- `cd web && npm run build && npx vite preview --port 4180` — built site with the service worker (offline, install)
 - `cd web && npm test` — Vitest; `npx vitest -u` to accept new ASCII snapshots
 - `cd web && npm run bench` — render-time benchmark
 

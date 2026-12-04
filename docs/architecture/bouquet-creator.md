@@ -1,7 +1,7 @@
 # Bouquet creator (Phase D)
 
-Status: Draft
-Last updated: 2026-12-04
+Status: Complete
+Last updated: 2026-12-05
 
 ## Overview
 
@@ -226,6 +226,63 @@ dot to jump to a step already visited), and next.
   back. Desktop size: the two-column layout. Console clean.
 - **Offline:** after one visit, with the network off, `/create/` and a `b/`
   link still load.
+
+## As shipped
+
+Built on `feat/bouquet-creator-and-share-link` (2026-12-05). Where the code
+differs from the design above, this section wins.
+
+### Changes made while building, and why
+
+- **A cascade always has a vine.** The schema refuses a cascade with no
+  trailing vine, and an invalid draft is dropped on reload. Picking cascade
+  with no vines adds 2 ivy (`withShape`), and the vines step won't take a
+  cascade's last vine away (`canDecrease`). The cascade hint now points to
+  step 3 instead of asking for a vine. Found when the preview stayed round
+  after picking cascade, and a reload lost the draft.
+- **The draft holds the validated bouquet**, with defaults filled and the
+  seed fixed from the start, not raw input. Steps read `wrap.color` and so on
+  directly, and the arrangement only changes on "shuffle".
+- **Preview rebuilds** re-centre on the new bouquet and keep the sender's
+  angle; the zoom is kept as a ratio of the framed distance.
+- **Steppers at a limit** are `aria-disabled`, not `disabled`: a disabled
+  button drops keyboard focus, and moving focus to the other side made
+  repeated Enter count back down.
+- **One flower, one colour, one row:** a colour another row of the same
+  flower uses is disabled, and "add a flower" takes the first free colour.
+- **`createLabelsUi(...).attach(view)`:** the view needs the UI's hover and
+  tap handlers when it is created, so the view is attached afterwards.
+- **Links over 8192 characters are refused**, so a crafted link can't
+  inflate to megabytes. Real bouquets are 400–700.
+- The service worker runs only in builds (`npm run build`, then
+  `npx vite preview`), not in `npm run dev`.
+
+### Measured
+
+| What | Value |
+| :- | :- |
+| Link, 30-stem "mixed" preset with a short note | 432 characters |
+| Link, cascade with tulips, ivy, accents, note and song | 473 characters |
+| Shape thumbnail (24×12) | 4–35 ms each |
+| Precache | 26 files, 166 KiB |
+
+### Contracts
+
+- **Link format `1.<data>`:** deflate-raw of the validated bouquet's JSON,
+  base64url without padding. `test/link.test.js` decodes a committed golden
+  link; never regenerate it. A change that breaks it breaks links already
+  sent: give the new format a new version prefix and keep decoding `1.`.
+- **Draft key `pyrrose:draft:v1`:** a stored draft this build can't validate
+  is replaced by a new starter draft, silently.
+
+### Still open
+
+- Copy and share on a real phone: the headless browser can't read its
+  clipboard back, and has no share sheet.
+- On phones, `b/` gives the bouquet little room under the legend and note
+  (Phase F).
+- `npm audit` reports 4 moderate issues in `glob` and `minimatch`, pulled in
+  by `vite-plugin-pwa`'s build tooling. Build-time only; nothing ships.
 
 ## Calls made in writing this up (the user can override)
 
