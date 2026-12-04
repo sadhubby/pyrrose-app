@@ -148,7 +148,13 @@ describe('validateBouquet: rejections', () => {
   });
 
   it('says B2 shapes are coming', () => {
-    expect(check({ ...base, shape: 'cascade' }).errors).toEqual([{ path: 'shape', message: '"cascade" is coming in B2' }]);
+    expect(check({ ...base, shape: 'biedermeier' }).errors).toEqual([{ path: 'shape', message: '"biedermeier" is coming in B2' }]);
+  });
+
+  it('needs at least one trailing vine for a cascade', () => {
+    expect(check({ ...base, shape: 'cascade' }).errors)
+      .toEqual([{ path: 'trailing', message: 'a cascade needs at least one trailing vine' }]);
+    expect(check({ ...base, shape: 'cascade', trailing: [{ id: 'ivy' }] }).ok).toBe(true);
   });
 
   it('rejects 31 stems in total', () => {

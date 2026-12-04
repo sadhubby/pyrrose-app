@@ -206,6 +206,18 @@ describe('arrange', () => {
       }
     });
 
+    it('make a cascade\'s teardrop: much longer trails, longest in the middle', () => {
+      const vines = (l) => l.placements.filter((p) => p.kind === 'trailing');
+      const six = { trailing: [{ id: 'ivy', count: 4 }, { id: 'jasmine', count: 2 }] };
+      const round = vines(layout(six)), cascade = vines(layout({ ...six, shape: 'cascade' }));
+      const mean = (vs) => vs.reduce((s, p) => s + p.trail, 0) / vs.length;
+      expect(mean(cascade)).toBeGreaterThan(mean(round) * 1.8);
+      // Sorted by how far round from the front (+z) each vine leaves the rim.
+      const byAngle = [...cascade].sort((a, b) => Math.abs(Math.atan2(a.head[0], a.head[2])) - Math.abs(Math.atan2(b.head[0], b.head[2])));
+      const middle = byAngle.slice(0, 2), sides = byAngle.slice(-2);
+      expect(Math.min(...middle.map((p) => p.trail))).toBeGreaterThan(Math.max(...sides.map((p) => p.trail)));
+    });
+
     it('hang shorter from a posy than from a round bouquet', () => {
       const mean = (l) => {
         const t = l.placements.filter((p) => p.kind === 'trailing').map((p) => p.trail);

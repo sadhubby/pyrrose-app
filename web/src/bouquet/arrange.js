@@ -16,11 +16,15 @@ const GOLDEN = 137.508 * DEG;
 
 /**
  * Per shape: dome cap half-angle, the share of greenery tucked between
- * flowers, and how far trailing vines drop below the rim.
+ * flowers, and the trailing vines: how far they drop below the rim, the
+ * front arc they leave from (radians either side of +z, where the bow is),
+ * and `taper`, how much shorter the outer vines hang than the middle ones.
+ * A cascade's long middle trails and short sides make its teardrop.
  */
 const SHAPES = {
-  round: { thetaMax: 60 * DEG, greeneryInside: 0, trail: 1.0 },
-  posy: { thetaMax: 48 * DEG, greeneryInside: 0.5, trail: 0.8 },
+  round: { thetaMax: 60 * DEG, greeneryInside: 0, trail: 1.0, arc: 0.85, taper: 0 },
+  posy: { thetaMax: 48 * DEG, greeneryInside: 0.5, trail: 0.8, arc: 0.85, taper: 0 },
+  cascade: { thetaMax: 56 * DEG, greeneryInside: 0, trail: 3.0, arc: 0.6, taper: 0.55 },
 };
 
 /** Fraction of the dome covered by heads. */
@@ -35,9 +39,8 @@ const CUT_DEPTH = 1.0;
 const GREENERY_TAIL = 0.3;
 /** Greenery ring: degrees beyond the dome rim. */
 const RING = [4, 22];
-/** Trailing vines leave the rim this many degrees past it, across this front arc (radians either side of +z, where the bow is). */
+/** Trailing vines leave the rim this many degrees past it. */
 const TRAIL_RING = [0, 8];
-const TRAIL_ARC = 0.85;
 /** How far beyond the wrap's top edge a vine arches before it hangs. */
 const VINE_CLEARANCE = 0.12;
 /** Default head radii when the caller has no measured size. */
@@ -177,10 +180,11 @@ export function arrange(bouquet, { flowers, extras, sizes = () => undefined }) {
   const vines = interleave(groupBy(items.filter((it) => it.kind === 'trailing'), (it) => it.entry));
   vines.forEach((it, j) => {
     const theta = shape.thetaMax + trng.range(TRAIL_RING[0], TRAIL_RING[1]) * DEG;
-    const phi = TRAIL_ARC * (vines.length === 1 ? 0 : (j / (vines.length - 1)) * 2 - 1) + trng.jitter(0.12);
+    const across = vines.length === 1 ? 0 : (j / (vines.length - 1)) * 2 - 1; // −1 … 1
+    const phi = shape.arc * across + trng.jitter(0.12);
     it.head = onDome(theta, phi, domeRadius - SINK.trailing);
     it.inDome = false;
-    it.trail = shape.trail * (1 + trng.jitter(0.25));
+    it.trail = shape.trail * (1 - shape.taper * across * across) * (1 + trng.jitter(0.25));
   });
 
   // 6. Axes, spin, transforms and stem lengths, in obj order.

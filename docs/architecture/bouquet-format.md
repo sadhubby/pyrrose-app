@@ -1,6 +1,6 @@
 # Bouquet format (version 2)
 
-Status: In progress (B1 complete: round and posy. B2: trailing vines done; cascade, Biedermeier and accents next)
+Status: In progress (B1 complete: round and posy. B2: trailing vines and cascade done; Biedermeier and accents next)
 Last updated: 2026-12-04
 
 ## Overview
@@ -63,7 +63,7 @@ Geometry:
 
 - The binding point is the origin. Every stem is a straight axis from its
   head through it, and is cut level at y = −1.
-- Heads sit on a sphere cap: 60° for round, 48° for posy. The cap's centre
+- Heads sit on a sphere cap: 60° for round, 48° for posy, 56° for cascade. The cap's centre
   is `0.5 + 0.3·R` above the binding, where R is the dome radius. That makes
   rim stems cross at about 30–40°, not the cap's 60°, as in a hand-tied
   spiral.
@@ -78,9 +78,12 @@ Geometry:
   cut line, so only flower and filler stems set the width of the wrap's
   skirt.
 - Trailing vines leave the rim 0–8° past it, sunk 0.05, spread evenly over
-  the front arc (±0.85 rad around +z, under the bow). Their stems are short,
-  like greenery's. Each gets:
-  - `trail`, how far it drops: 1 for round, 0.8 for posy, ±25%
+  a front arc around +z, under the bow: ±0.85 rad for round and posy, ±0.6
+  for a cascade. Their stems are short, like greenery's. Each gets:
+  - `trail`, how far it drops: 1 for round, 0.8 for posy and 3 for a
+    cascade, ±25%. In a cascade the outer vines are shorter, by
+    `1 − 0.55·a²` where `a` runs from −1 to 1 across the arc, so the
+    trails form a teardrop.
   - `down`, world down in its own frame
   - `reach`, how far it arches out first: from its head out to 0.12 past
     the wrap's top edge, so it drapes over the paper instead of hanging
@@ -175,8 +178,15 @@ building to a worker or spread it over several idle callbacks.
   vine would shift every later draw and reshuffle the whole bouquet. Now a
   sender can add or remove ivy and the flowers stay where they were.
 - **Vines are allowed on every shape**, not only the cascade. Ivy spilling
-  over the front of a round bouquet is common. The cascade just gives them
-  a longer `trail`.
+  over the front of a round bouquet is common. The cascade gives them long,
+  tapering trails from a narrower arc.
+- **A cascade needs at least one trailing vine.** The vines are what make a
+  cascade; without them it would draw as a slightly smaller round bouquet.
+  The schema says so, rather than quietly drawing something that doesn't
+  look like what was chosen.
+- **The cascade's trails are 3 units, about twice the dome's height.** At
+  2.2 they ended level with the cut stems and read as a round bouquet with
+  vines. Real cascades fall well below the hand.
 - **Duplicate entries are rejected, not merged.** Merging would change the
   entry order, and the layout depends on that order.
 - **Shapes and features from B2 are named in their errors** ("coming in

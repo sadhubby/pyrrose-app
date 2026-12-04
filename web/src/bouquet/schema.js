@@ -6,8 +6,8 @@
 export const BOUQUET_VERSION = 2;
 /** Layout algorithms this build can draw; the newest is the default. */
 export const LAYOUT_VERSIONS = Object.freeze([1]);
-export const SHAPES = Object.freeze(['round', 'posy']);
-const LATER_SHAPES = ['cascade', 'biedermeier'];
+export const SHAPES = Object.freeze(['round', 'posy', 'cascade']);
+const LATER_SHAPES = ['biedermeier'];
 export const RIBBON_STYLES = Object.freeze(['bow', 'tails']);
 
 export const LIMITS = Object.freeze({
@@ -40,7 +40,7 @@ const TOP_KEYS = [
  * @property {2} version
  * @property {number} layoutVersion
  * @property {number} seed               uint32
- * @property {'round' | 'posy'} shape
+ * @property {'round' | 'posy' | 'cascade'} shape
  * @property {StemEntry[]} stems
  * @property {ExtraEntry[]} filler
  * @property {ExtraEntry[]} greenery
@@ -97,6 +97,10 @@ export function validateBouquet(input, { flowers, extras }, { randomSeed = defau
   const trailingTotal = trailing.reduce((s, e) => s + e.count, 0);
   if (trailingTotal > LIMITS.trailing) {
     fail('trailing', `has ${trailingTotal} vines; the most is ${LIMITS.trailing}`);
+  }
+  // The trailing vines are what make a cascade; without them it is a round bouquet.
+  if (shape === 'cascade' && Array.isArray(input.trailing ?? []) && trailing.length === 0) {
+    fail('trailing', 'a cascade needs at least one trailing vine');
   }
   later(input.accents, 'accents', 'accents are', fail);
 

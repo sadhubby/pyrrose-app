@@ -77,6 +77,24 @@ export const PRESETS = [
     },
   },
   {
+    id: 'cascade',
+    name: 'Bridal cascade',
+    bouquet: {
+      seed: 1618,
+      shape: 'cascade',
+      stems: [
+        { flower: 'rose', color: 'white', count: 5 },
+        { flower: 'peony', color: 'white', count: 2 },
+        { flower: 'ranunculus', color: 'white', count: 4 },
+      ],
+      filler: [{ id: 'babys-breath', count: 6 }],
+      greenery: [{ id: 'eucalyptus', count: 4 }],
+      trailing: [{ id: 'ivy', count: 3 }, { id: 'jasmine', count: 3 }],
+      wrap: { id: 'none' },
+      ribbon: { id: 'satin', style: 'tails' },
+    },
+  },
+  {
     id: 'mixed',
     name: 'Mixed (30 stems)',
     bouquet: {
