@@ -14,10 +14,13 @@ export const LAYOUT_VERSION = 1;
 /** Golden angle; successive slots spiral by it (phyllotaxis). */
 const GOLDEN = 137.508 * DEG;
 
-/** Per shape: dome cap half-angle and the share of greenery tucked between flowers. */
+/**
+ * Per shape: dome cap half-angle, the share of greenery tucked between
+ * flowers, and how far trailing vines drop below the rim.
+ */
 const SHAPES = {
-  round: { thetaMax: 60 * DEG, greeneryInside: 0 },
-  posy: { thetaMax: 48 * DEG, greeneryInside: 0.5 },
+  round: { thetaMax: 60 * DEG, greeneryInside: 0, trail: 1.0 },
+  posy: { thetaMax: 48 * DEG, greeneryInside: 0.5, trail: 0.8 },
 };
 
 /** Fraction of the dome covered by heads. */
@@ -25,15 +28,20 @@ const PACKING = 0.8;
 /** Smallest dome radius, so a single stem still has a sensible binding depth. */
 const MIN_DOME = 0.45;
 /** Filler and greenery heads sit this much lower, so they nestle between flowers. */
-const SINK = { flower: 0, filler: 0.08, greenery: 0.1 };
+const SINK = { flower: 0, filler: 0.08, greenery: 0.1, trailing: 0.05 };
 /** Stems are cut level this far below the binding point. */
 const CUT_DEPTH = 1.0;
 /** Greenery stems end this far past the binding (foliage stems are short). */
 const GREENERY_TAIL = 0.3;
 /** Greenery ring: degrees beyond the dome rim. */
 const RING = [4, 22];
+/** Trailing vines leave the rim this many degrees past it, across this front arc (radians either side of +z, where the bow is). */
+const TRAIL_RING = [0, 8];
+const TRAIL_ARC = 0.85;
+/** How far beyond the wrap's top edge a vine arches before it hangs. */
+const VINE_CLEARANCE = 0.12;
 /** Default head radii when the caller has no measured size. */
-const DEFAULT_RADIUS = { focal: 0.42, secondary: 0.36, filler: 0.22, greenery: 0.3 };
+const DEFAULT_RADIUS = { focal: 0.42, secondary: 0.36, filler: 0.22, greenery: 0.3, trailing: 0.2 };
 
 /**
  * Distance from the binding point up to the dome's centre. With the centre
@@ -44,11 +52,11 @@ const bindingDepth = (domeRadius) => 0.5 + 0.3 * domeRadius;
 
 /**
  * @typedef {object} Placement
- * @property {'flower' | 'filler' | 'greenery'} kind
+ * @property {'flower' | 'filler' | 'greenery' | 'trailing'} kind
  * @property {string} id                 catalog id
  * @property {string} [colorId]          flowers only
- * @property {'focal' | 'secondary' | 'filler' | 'greenery'} role
- * @property {number} obj                1-based, in entry order: stems, then filler, then greenery
+ * @property {'focal' | 'secondary' | 'filler' | 'greenery' | 'trailing'} role
+ * @property {number} obj                1-based, in entry order: stems, filler, greenery, then trailing
  * @property {number} variant            seeds the recipe's per-flower variation
  * @property {number} radius             head radius used for packing
  * @property {number[]} head             world position of the head (the recipe's origin)
@@ -57,8 +65,11 @@ const bindingDepth = (domeRadius) => 0.5 + 0.3 * domeRadius;
  * @property {{ m: number[], t: number[] }} xf  recipe space → world
  * @property {number} bindDistance       head → binding point along the axis
  * @property {number} stemLength         head → cut plane along the axis; greenery
- *   stems are short and end GREENERY_TAIL past the binding instead
- * @property {boolean} inDome            true for slots on the dome, false for the greenery ring
+ *   and vine stems are short and end GREENERY_TAIL past the binding instead
+ * @property {boolean} inDome            true for slots on the dome, false for the greenery ring and vines
+ * @property {number[]} [down]           vines: world down in the recipe's frame
+ * @property {number} [trail]            vines: how far the trail drops
+ * @property {number} [reach]            vines: how far the trail arches out first, to clear the wrap
  *
  * @typedef {object} Layout
  * @property {number} layoutVersion
@@ -104,7 +115,10 @@ export function arrange(bouquet, { flowers, extras, sizes = () => undefined }) {
   });
   bouquet.filler.forEach((e, i) => add('filler', e.id, 'filler', null, { count: e.count, key: `f${i}` }));
   bouquet.greenery.forEach((e, i) => add('greenery', e.id, 'greenery', null, { count: e.count, key: `g${i}` }));
-  for (const it of items) it.variant = rng.int(0, 0xffff);
+  bouquet.trailing.forEach((e, i) => add('trailing', e.id, 'trailing', null, { count: e.count, key: `t${i}` }));
+  // Vines draw from their own stream, so adding one never moves a flower.
+  const trng = createRng(`layout${LAYOUT_VERSION}:${bouquet.seed}:trailing`);
+  for (const it of items) it.variant = (it.kind === 'trailing' ? trng : rng).int(0, 0xffff);
 
   // 2. Slot order: focal flowers innermost, then secondary, filler and the
   //    inside share of greenery spread evenly through the rest.
@@ -158,21 +172,42 @@ export function arrange(bouquet, { flowers, extras, sizes = () => undefined }) {
     it.inDome = false;
   });
 
+  // 5b. Trailing vines leave the rim across the front, under the bow, and
+  //     spread evenly over the arc so their trails don't bunch.
+  const vines = interleave(groupBy(items.filter((it) => it.kind === 'trailing'), (it) => it.entry));
+  vines.forEach((it, j) => {
+    const theta = shape.thetaMax + trng.range(TRAIL_RING[0], TRAIL_RING[1]) * DEG;
+    const phi = TRAIL_ARC * (vines.length === 1 ? 0 : (j / (vines.length - 1)) * 2 - 1) + trng.jitter(0.12);
+    it.head = onDome(theta, phi, domeRadius - SINK.trailing);
+    it.inDome = false;
+    it.trail = shape.trail * (1 + trng.jitter(0.25));
+  });
+
   // 6. Axes, spin, transforms and stem lengths, in obj order.
   const placements = items.map(({ entry, ...it }) => {
     const up = normalize(it.head);
-    const spin = rng.range(0, Math.PI * 2);
+    const spin = (it.kind === 'trailing' ? trng : rng).range(0, Math.PI * 2);
+    const m = mat3Mul(alignY(up), rotY(spin));
     return {
       ...it,
       up,
       spin,
-      xf: { m: mat3Mul(alignY(up), rotY(spin)), t: [...it.head] },
+      xf: { m, t: [...it.head] },
       bindDistance: Math.hypot(...it.head),
-      stemLength: it.kind === 'greenery'
+      stemLength: it.kind === 'greenery' || it.kind === 'trailing'
         ? Math.hypot(...it.head) + GREENERY_TAIL
         : (it.head[1] + CUT_DEPTH) / up[1],
+      // World down (0, −1, 0) in recipe space is Mᵀ·(0, −1, 0): minus m's middle row.
+      ...(it.kind === 'trailing' && { down: [-m[3], -m[4], -m[5]] }),
     };
   });
+
+  // Vines arch out past the paper's top edge before they hang, so they drape
+  // over the wrap instead of hanging inside it.
+  const frame = wrapFrame(placements, center, domeRadius, shape.thetaMax);
+  for (const p of placements) {
+    if (p.kind === 'trailing') p.reach = Math.max(0, frame.top.r - Math.hypot(p.head[0], p.head[2])) + VINE_CLEARANCE;
+  }
 
   return {
     layoutVersion: LAYOUT_VERSION,
@@ -180,7 +215,7 @@ export function arrange(bouquet, { flowers, extras, sizes = () => undefined }) {
     dome: { center, radius: domeRadius, thetaMax: shape.thetaMax },
     cutY: -CUT_DEPTH,
     wobbleScale: clamp(1.15 - (bouquet.stems.reduce((s, e) => s + e.count, 0)) / 45, 0.5, 1),
-    wrapFrame: wrapFrame(placements, center, domeRadius, shape.thetaMax),
+    wrapFrame: frame,
     placements,
   };
 }
@@ -194,7 +229,7 @@ function wrapFrame(placements, center, domeRadius, thetaMax) {
   const lean = (p) => Math.atan2(Math.hypot(p.up[0], p.up[2]), p.up[1]);
   const domeLean = Math.max(...placements.filter((p) => p.inDome).map(lean));
   // Only stems that reach the cut line decide how wide the skirt must be.
-  const longLean = Math.max(...placements.filter((p) => p.kind !== 'greenery').map(lean));
+  const longLean = Math.max(...placements.filter((p) => p.kind !== 'greenery' && p.kind !== 'trailing').map(lean));
   // Up to just under the rim heads, so the paper frames the bouquet.
   const topY = 0.85 * (center[1] + domeRadius * Math.cos(thetaMax));
   const bottomY = -0.55;

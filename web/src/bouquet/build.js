@@ -14,7 +14,7 @@ const MAX_PALETTE = 256;
 /**
  * @typedef {object} BouquetObject
  * @property {number} obj
- * @property {'flower' | 'filler' | 'greenery' | 'wrap' | 'ribbon'} kind
+ * @property {'flower' | 'filler' | 'greenery' | 'trailing' | 'wrap' | 'ribbon'} kind
  * @property {string} id
  * @property {string} name
  * @property {string} [colorId]
@@ -77,7 +77,9 @@ export function buildBouquet(bouquet, catalogs, { detail = 1 } = {}) {
 
     const src = stemCloud(entry, recipe, p, layout, detail);
     const before = cloud.n;
-    appendCloud(cloud, src, { xf: p.xf, palOffset: offset, obj: p.obj, clipBelowY: layout.cutY });
+    // Vines hang below the cut line on purpose; only the stems are cut level.
+    const clip = p.kind === 'trailing' ? {} : { clipBelowY: layout.cutY };
+    appendCloud(cloud, src, { xf: p.xf, palOffset: offset, obj: p.obj, ...clip });
 
     objects.push({
       obj: p.obj,
@@ -120,7 +122,10 @@ export function buildBouquet(bouquet, catalogs, { detail = 1 } = {}) {
 }
 
 function stemCloud(entry, recipe, p, layout, detail) {
-  const key = [entry.id, detail, p.variant, p.stemLength.toFixed(4), p.bindDistance.toFixed(4), layout.wobbleScale].join('|');
+  const key = [
+    entry.id, detail, p.variant, p.stemLength.toFixed(4), p.bindDistance.toFixed(4), layout.wobbleScale,
+    p.trail?.toFixed(4) ?? '', p.reach?.toFixed(4) ?? '', p.down?.map((v) => v.toFixed(4)).join(',') ?? '',
+  ].join('|');
   let cloud = stemCache.get(key);
   if (!cloud) {
     cloud = createCloud();
@@ -132,6 +137,7 @@ function stemCloud(entry, recipe, p, layout, detail) {
       length: p.stemLength,
       bindAt: p.bindDistance,
       wobbleScale: layout.wobbleScale,
+      ...(p.down && { down: p.down, trail: p.trail, reach: p.reach }),
     });
     if (stemCache.size >= STEM_CACHE_MAX) stemCache.delete(stemCache.keys().next().value);
     stemCache.set(key, cloud);

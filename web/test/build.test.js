@@ -84,6 +84,23 @@ describe('buildBouquet', () => {
     ]);
   });
 
+  it('draws trailing vines in front, with their meanings, uncut by the cut line', () => {
+    const b = valid({ seed: 9, stems: [{ flower: 'rose', count: 5 }], trailing: [{ id: 'ivy', count: 2 }, { id: 'jasmine' }, { id: 'amaranthus' }] });
+    const { objects, cloud, missing } = buildBouquet(b, catalogs, { detail: 0.5 });
+    expect(missing).toEqual([]);
+    const vines = objects.filter((o) => o.kind === 'trailing');
+    expect(vines.map((o) => [o.id, o.meaning])).toEqual([
+      ['ivy', 'Fidelity'], ['ivy', 'Fidelity'], ['jasmine', 'Amiability'], ['amaranthus', 'Undying love'],
+    ]);
+    for (const o of vines) {
+      expect(o.anchor[2]).toBeGreaterThan(0);
+      // The trail hangs well below where it leaves the rim.
+      let low = Infinity;
+      for (let i = 0; i < cloud.n; i++) if (cloud.obj[i] === o.obj && cloud.part[i] !== PART.stem) low = Math.min(low, cloud.pos[i * 3 + 1]);
+      expect(low).toBeLessThan(o.anchor[1] - 0.2);
+    }
+  });
+
   it('tags every point with its stem and gives every palette index a colour', () => {
     const { cloud, palette } = buildBouquet(FULL, catalogs, { detail: 0.5 });
     expect(palette.length).toBeLessThanOrEqual(256);

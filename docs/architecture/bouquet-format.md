@@ -1,6 +1,6 @@
 # Bouquet format (version 2)
 
-Status: In progress (B1 complete: round and posy; B2 adds cascade, Biedermeier, trailing vines and accents)
+Status: In progress (B1 complete: round and posy. B2: trailing vines done; cascade, Biedermeier and accents next)
 Last updated: 2026-12-04
 
 ## Overview
@@ -27,8 +27,8 @@ Normalisation, so equal bouquets serialise to identical JSON:
   - count 1, and the flower's first colour
   - a kraft wrap and a satin bow, in their catalog colours
 - Keys come out in one fixed order, and colours are lower-cased.
-- `trailing` and `accents` are always present as empty lists. B2 fills them
-  without changing the shape of the document.
+- `trailing` and `accents` are always present as lists, empty when unused.
+  `accents` is still rejected until B2 adds them.
 - `note` and `song` are left out entirely when empty.
 - Text: names (`to`, `from`) collapse whitespace and control characters into
   single spaces. Messages keep line breaks (CRLF becomes LF) and lose other
@@ -41,6 +41,7 @@ Limits:
 | count per entry | whole number, 1–12 |
 | flower stems in total | 30 |
 | filler + greenery in total | 24 |
+| trailing vines in total | 8 |
 | `note.to`, `note.from` | 40 characters |
 | `note.message` | 500 characters |
 | `song.spotifyTrackId` | 22 letters and digits |
@@ -76,6 +77,14 @@ Geometry:
 - Greenery stems are short: they end 0.3 past the binding instead of at the
   cut line, so only flower and filler stems set the width of the wrap's
   skirt.
+- Trailing vines leave the rim 0–8° past it, sunk 0.05, spread evenly over
+  the front arc (±0.85 rad around +z, under the bow). Their stems are short,
+  like greenery's. Each gets:
+  - `trail`, how far it drops: 1 for round, 0.8 for posy, ±25%
+  - `down`, world down in its own frame
+  - `reach`, how far it arches out first: from its head out to 0.12 past
+    the wrap's top edge, so it drapes over the paper instead of hanging
+    inside it
 - A relaxation pass then pushes apart any heads closer than 0.9 × the sum of
   their radii. Mixed head sizes otherwise came as close as 0.22 × in a sweep
   of 200 seeds.
@@ -94,8 +103,11 @@ the same:
 - the RNG stream (`"layout1:<seed>"`) and the order of draws: variants in
   `obj` order, then the phase, the per-slot jitter in slot order, the ring,
   and the spins in `obj` order
+- the vines' separate stream (`"layout1:<seed>:trailing"`): their variants,
+  then their rim slots and trails, then their spins
 - every constant listed above, and the slot-ordering rules
-- `obj` numbering: stems, then filler, then greenery, in entry order
+- `obj` numbering: stems, then filler, greenery and trailing vines, in
+  entry order
 - each catalog entry's `headRadius`
 
 Until the first real send (Phase E), all of these may still be tuned freely.
@@ -128,10 +140,12 @@ Contract:
 
   A lone flower omits all four and behaves exactly as before.
 - **Clipping:** points below the cut line are dropped while appending
-  (`appendCloud`'s `clipBelowY`), which gives the stems a level cut.
+  (`appendCloud`'s `clipBelowY`), which gives the stems a level cut. Vines
+  are not clipped: their trails may hang below it.
 - **Caching:** each stem's geometry is cached by everything that shapes it
-  (flower, detail, variant, length, binding distance, wobble scale), so a
-  colour change or a rebuild after a zoom reuses it.
+  (flower, detail, variant, length, binding distance, wobble scale, and a
+  vine's down, trail and reach), so a colour change or a rebuild after a
+  zoom reuses it.
 
 Measured (Node, this dev machine), for the 30-stem "mixed" preset:
 
@@ -157,6 +171,12 @@ building to a worker or spread it over several idle callbacks.
   than silently produce a different bouquet. The exception is a wrap or
   ribbon of `"none"`, which drops a leftover colour or style: that is
   ordinary creator state, not a mistake.
+- **Vines draw from their own random stream.** With one stream, adding a
+  vine would shift every later draw and reshuffle the whole bouquet. Now a
+  sender can add or remove ivy and the flowers stay where they were.
+- **Vines are allowed on every shape**, not only the cascade. Ivy spilling
+  over the front of a round bouquet is common. The cascade just gives them
+  a longer `trail`.
 - **Duplicate entries are rejected, not merged.** Merging would change the
   entry order, and the layout depends on that order.
 - **Shapes and features from B2 are named in their errors** ("coming in
@@ -200,6 +220,11 @@ building to a worker or spread it over several idle callbacks.
   ranunculus = radiant charm, lily = majesty (white: purity), all written
   from memory of Greenaway's list ("shame, bashfulness"; "you are radiant
   with charms"; imperial lily "majesty", white lily "purity, sweetness").
+- **The vines' meanings:** ivy = fidelity and jasmine = amiability are
+  Greenaway's as remembered (still to check). Hanging amaranthus is
+  "love-lies-bleeding", which Greenaway is believed to give as "hopeless,
+  not heartless". It uses the modern "undying love" instead, for the same
+  reason as lavender below; the user chose to keep it (2026-12-04).
 - **Lavender means "devotion", a modern meaning, not Greenaway's.**
   Greenaway's list is believed to give lavender as "distrust" (not yet
   checked), which is the wrong message for a gift. The user chose to keep

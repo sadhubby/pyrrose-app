@@ -18,6 +18,8 @@ export const LIMITS = Object.freeze({
   stems: 30,
   /** filler + greenery in total */
   extras: 24,
+  /** trailing vines in total */
+  trailing: 8,
   to: 40,
   from: 40,
   message: 500,
@@ -42,7 +44,7 @@ const TOP_KEYS = [
  * @property {StemEntry[]} stems
  * @property {ExtraEntry[]} filler
  * @property {ExtraEntry[]} greenery
- * @property {[]} trailing               B2
+ * @property {ExtraEntry[]} trailing
  * @property {{ id: string, color?: string }} wrap
  * @property {{ id: string, color?: string, style?: 'bow' | 'tails' }} ribbon
  * @property {[]} accents                B2
@@ -91,7 +93,11 @@ export function validateBouquet(input, { flowers, extras }, { randomSeed = defau
   if (extraTotal > LIMITS.extras) {
     fail('filler', `filler and greenery add up to ${extraTotal}; the most is ${LIMITS.extras}`);
   }
-  later(input.trailing, 'trailing', 'trailing vines are', fail);
+  const trailing = extraList(input.trailing, 'trailing', extras, fail);
+  const trailingTotal = trailing.reduce((s, e) => s + e.count, 0);
+  if (trailingTotal > LIMITS.trailing) {
+    fail('trailing', `has ${trailingTotal} vines; the most is ${LIMITS.trailing}`);
+  }
   later(input.accents, 'accents', 'accents are', fail);
 
   const wrap = finishing(input.wrap, 'wrap', { id: 'kraft' }, extras, fail);
@@ -103,7 +109,7 @@ export function validateBouquet(input, { flowers, extras }, { randomSeed = defau
   /** @type {Bouquet} */
   const bouquet = {
     version, layoutVersion, seed, shape, stems, filler, greenery,
-    trailing: [], wrap, ribbon, accents: [],
+    trailing, wrap, ribbon, accents: [],
     ...(note && { note }),
     ...(song && { song }),
   };

@@ -128,7 +128,8 @@ describe('validateBouquet: rejections', () => {
     ['an unknown stem field', { stems: [{ flower: 'rose', size: 2 }] }, 'stems[0].size'],
     ['greenery used as filler', { ...base, filler: [{ id: 'fern' }] }, 'filler[0].id'],
     ['an unknown greenery', { ...base, greenery: [{ id: 'moss' }] }, 'greenery[0].id'],
-    ['trailing vines', { ...base, trailing: [{ id: 'ivy', count: 2 }] }, 'trailing'],
+    ['greenery used as a vine', { ...base, trailing: [{ id: 'fern' }] }, 'trailing[0].id'],
+    ['an unknown vine', { ...base, trailing: [{ id: 'wisteria' }] }, 'trailing[0].id'],
     ['accents', { ...base, accents: ['pearls'] }, 'accents'],
     ['an unknown wrap', { ...base, wrap: { id: 'foil' } }, 'wrap.id'],
     ['a ribbon id used as wrap', { ...base, wrap: { id: 'satin' } }, 'wrap.id'],
@@ -161,6 +162,13 @@ describe('validateBouquet: rejections', () => {
     expect(r.errors).toEqual([{ path: 'stems', message: 'has 31 stems; the most is 30' }]);
   });
 
+  it('accepts trailing vines up to 8 in total', () => {
+    const ok = check({ ...base, trailing: [{ id: 'ivy', count: 5 }, { id: 'jasmine', count: 3 }] });
+    expect(ok.bouquet.trailing).toEqual([{ id: 'ivy', count: 5 }, { id: 'jasmine', count: 3 }]);
+    expect(check({ ...base, trailing: [{ id: 'ivy', count: 6 }, { id: 'amaranthus', count: 3 }] }).errors)
+      .toEqual([{ path: 'trailing', message: 'has 9 vines; the most is 8' }]);
+  });
+
   it('rejects more than 24 filler and greenery together', () => {
     const r = check({ ...base, filler: [{ id: 'babys-breath', count: 12 }], greenery: [{ id: 'fern', count: 12 }, { id: 'eucalyptus', count: 1 }] });
     expect(r.errors).toEqual([{ path: 'filler', message: 'filler and greenery add up to 25; the most is 24' }]);
@@ -182,7 +190,7 @@ describe('catalogs', () => {
     const ids = extrasCatalog.extras.map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const e of extrasCatalog.extras) {
-      expect(['greenery', 'filler', 'wrap', 'ribbon']).toContain(e.kind);
+      expect(['greenery', 'filler', 'trailing', 'wrap', 'ribbon']).toContain(e.kind);
       if (e.kind === 'wrap' || e.kind === 'ribbon') expect(e.defaultColor).toMatch(/^#[0-9a-f]{6}$/);
       else expect(e.meaning).toBeTruthy();
     }

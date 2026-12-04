@@ -2,17 +2,19 @@
 
 Last updated: 2026-12-04
 
-Extras are everything in a bouquet that isn't a flower. There are two kinds:
+Extras are everything in a bouquet that isn't a flower. There are three kinds:
 
 - **Greenery and filler** (eucalyptus, fern, baby's breath) are placed like
   flowers: they get a slot from `arrange.js`, a stem through the binding
   point and their own `obj`.
+- **Trailing vines** (ivy, jasmine, amaranthus) are placed like greenery,
+  but on the front rim, and their trail hangs down over the wrap.
 - **Finishing** (wrap, ribbon) is built once per bouquet in world space,
   around the binding point, from the layout's `wrapFrame`.
 
 The reference examples are `web/src/extras/eucalyptus.js` (greenery),
-`babysBreath.js` (filler with a bloom-like spray), `wrap.js` and
-`ribbon.js`.
+`babysBreath.js` (filler with a bloom-like spray), `ivy.js` (a vine, with
+the shared helpers in `vine.js`), `wrap.js` and `ribbon.js`.
 
 ## 1. Write the recipe
 
@@ -33,6 +35,20 @@ Create `web/src/extras/<name>.js` and export a `PAL` object, a
 - Tag florets as `PART.petal`, so the label anchor lands on them. Foliage
   that has no petals gets the centre of its non-stem points.
 
+**A trailing vine** also takes three layout values:
+- `down`: world down in the recipe's frame. The frame is a stem's (+y runs
+  up the stem axis), so the vine can't assume down is −y.
+- `trail`: how far the trail drops (1 for a round bouquet, 0.8 for a posy;
+  the cascade makes it longer).
+- `reach`: how far the trail must arch out before it hangs, so it clears
+  the wrap's top edge.
+
+Build the short stem into the binding with `vineStem`, and the trail with
+`vinePath({ down, length: trail, reach, rng })`. Place leaves and flowers
+along it with `leafXf(at, grow, face)`: turn their faces toward `path.out`,
+since hanging foliage faces outward. Defaults for all three let a lone vine
+render in tests. Tag tassels and flowers as `PART.petal`.
+
 **Finishing** takes `{ detail, obj, variant, frame, params }`, where
 `params` is `{ id }` for a wrap and `{ id, style, wrapped }` for a ribbon.
 It works in world space:
@@ -43,15 +59,15 @@ It works in world space:
 
 Use `PART.paper` or `PART.ribbon`.
 
-`palette(rgb)` receives the chosen colour for a wrap or ribbon. Greenery and
-filler have fixed colours and ignore it.
+`palette(rgb)` receives the chosen colour for a wrap or ribbon. Greenery,
+filler and vines have fixed colours and ignore it.
 
 ## 2. Register it
 
 - Add it to `EXTRA_RECIPES` in `web/src/extras/index.js`. Set
   `finishing: true` for a wrap or ribbon.
 - Add an entry to `web/src/catalog/extras.json`:
-  - greenery and filler: `id`, `name`, `kind`, `headRadius`,
+  - greenery, filler and trailing: `id`, `name`, `kind`, `headRadius`,
     `stem: { wobble, nod }`, `meaning` and `recipe`
   - wraps and ribbons: `defaultColor` (and `styles` for ribbons)
 

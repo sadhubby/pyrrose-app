@@ -89,6 +89,78 @@ exports[`Fern (greenery) > renders the expected ASCII 1`] = `
 "
 `;
 
+exports[`Hanging amaranthus (trailing) > renders the expected ASCII 1`] = `
+"
+                      .\\_,    ___,
+                      |#$$/$$$#*!*_,\`__,
+                       \\$@@@$***#"\`!!!===\\
+                       /@@@##!"""""=======\`
+                       '""\\*|          """
+                          |$|
+                          |$|
+                          '$|
+                           $|
+                           #!
+                           *!
+                           *!
+                           |*
+                           |#
+                           |$|
+                           |$|
+                           |#|
+                           |#|
+                            /|
+"
+`;
+
+exports[`Ivy (trailing) > renders the expected ASCII 1`] = `
+"
+                              .
+                        _##$##//_/\\/$$___
+                        //#*#!**#$$\`*!"*!*|
+                     \\__#/$#*###/"\`  '"\\#/""
+                        \\@/\`            '\`
+                        |*
+                        |#
+                         #
+                         #
+                         #
+                         #
+                         #
+                         #
+                         #
+                         #
+                         #
+                         #
+                        |#
+                        |$
+"
+`;
+
+exports[`Jasmine vine (trailing) > renders the expected ASCII 1`] = `
+"
+                              .__
+                             _!!!==*!*|
+                         ._*##\\_//!!/$#__\\_
+                         "!$*!"       '"!\\*|
+                          \\!"           '\`
+                          '#
+                           #
+                           #
+                           *,
+                           \\|
+                           ||
+                           ||
+                           ||
+                           |$
+                           '#
+                            #
+                            #
+                            *|
+                            ||
+"
+`;
+
 exports[`Kraft paper (wrap) > renders the expected ASCII 1`] = `
 "
                                     ._,

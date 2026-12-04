@@ -93,7 +93,7 @@ describe('arrange', () => {
     for (const p of l.placements) {
       const y = mat3Apply(p.xf.m, [0, 1, 0]);
       for (let a = 0; a < 3; a++) expect(y[a]).toBeCloseTo(p.up[a], 9);
-      if (p.kind === 'greenery') {
+      if (p.kind === 'greenery' || p.kind === 'trailing') {
         // Foliage stems are short: they end just past the binding, above the cut.
         expect(p.stemLength).toBeCloseTo(p.bindDistance + 0.3, 9);
         expect(p.head[1] - p.up[1] * p.stemLength).toBeGreaterThan(l.cutY);
@@ -169,6 +169,50 @@ describe('arrange', () => {
     }
     const l = arrange(bouquet(), catalogs);
     expect(l.placements.find((p) => p.id === 'rose').radius).toBe(flowerCatalog.flowers.find((f) => f.id === 'rose').headRadius);
+  });
+
+  describe('trailing vines', () => {
+    const VINES = { trailing: [{ id: 'ivy', count: 3 }, { id: 'amaranthus', count: 2 }] };
+
+    it('never move the flowers: they draw from their own random stream', () => {
+      const without = layout(), withVines = layout(VINES);
+      without.placements.forEach((p, i) => {
+        const q = withVines.placements[i];
+        expect(q.head).toEqual(p.head);
+        expect([q.variant, q.spin]).toEqual([p.variant, p.spin]);
+      });
+      expect(withVines.wrapFrame).toEqual(without.wrapFrame);
+    });
+
+    it('come last, and leave the rim at the front, beyond the dome', () => {
+      const l = layout(VINES);
+      const vines = l.placements.filter((p) => p.kind === 'trailing');
+      expect(vines.map((p) => p.obj)).toEqual([21, 22, 23, 24, 25]);
+      for (const p of vines) {
+        expect(p.inDome).toBe(false);
+        expect(polar(l, p)).toBeGreaterThanOrEqual(l.dome.thetaMax - 1e-9);
+        expect(p.head[2]).toBeGreaterThan(0); // the bow's side
+        expect(p.stemLength).toBeCloseTo(p.bindDistance + 0.3, 9);
+      }
+    });
+
+    it('tell the recipe which way is down, and arch out past the wrap', () => {
+      const l = layout(VINES);
+      for (const p of l.placements.filter((q) => q.kind === 'trailing')) {
+        const down = mat3Apply(p.xf.m, p.down);
+        for (let a = 0; a < 3; a++) expect(down[a]).toBeCloseTo([0, -1, 0][a], 9);
+        expect(Math.hypot(p.head[0], p.head[2]) + p.reach).toBeGreaterThan(l.wrapFrame.top.r);
+        expect(p.trail).toBeGreaterThan(0.5);
+      }
+    });
+
+    it('hang shorter from a posy than from a round bouquet', () => {
+      const mean = (l) => {
+        const t = l.placements.filter((p) => p.kind === 'trailing').map((p) => p.trail);
+        return t.reduce((s, v) => s + v, 0) / t.length;
+      };
+      expect(mean(layout({ ...VINES, shape: 'posy' }))).toBeLessThan(mean(layout(VINES)));
+    });
   });
 
   it('refuses layout versions it does not know', () => {
