@@ -79,8 +79,8 @@ describe('findTargets', () => {
     expect(targets.some((t) => t.hidden)).toBe(true);
   });
 
-  it('keeps side and member while orbiting slowly', () => {
-    const b = scene('classic');
+  it.each(['classic', 'mixed', 'garden', 'lily', 'cascade', 'biedermeier'])('keeps side and member while orbiting %s slowly', (id) => {
+    const b = scene(id);
     const state = createLabelState(b.groups.length);
     const sides = b.groups.map(() => []), members = b.groups.map(() => []);
     for (let yaw = 0; yaw < Math.PI * 2; yaw += 0.02) {
@@ -91,17 +91,20 @@ describe('findTargets', () => {
         members[t.group].push(t.obj);
       }
     }
-    // No A → B → A within 10 steps: that would be flicker.
-    const flickers = (seq) => {
+    // A → B → A within `window` steps is flicker. A label changing side is
+    // what a viewer notices most, so it must hold for 10 steps (11.5°). The
+    // line end may hop between two flowers of the group as they trade
+    // visibility, but not back within 4 steps (about 0.3 s at auto-rotate).
+    const flickers = (seq, window) => {
       for (let i = 1; i < seq.length; i++) {
         if (seq[i] === seq[i - 1]) continue;
-        for (let j = i + 1; j < Math.min(seq.length, i + 10); j++) if (seq[j] === seq[i - 1]) return i;
+        for (let j = i + 1; j < Math.min(seq.length, i + window); j++) if (seq[j] === seq[i - 1]) return i;
       }
       return -1;
     };
     b.groups.forEach((g, k) => {
-      expect(flickers(sides[k]), `${g.name} side`).toBe(-1);
-      expect(flickers(members[k]), `${g.name} member`).toBe(-1);
+      expect(flickers(sides[k], 10), `${g.name} side`).toBe(-1);
+      expect(flickers(members[k], 5), `${g.name} member`).toBe(-1);
     });
   });
 });

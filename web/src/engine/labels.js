@@ -13,16 +13,30 @@ export const GUTTER = 24;
 export const DESKTOP_MIN_COLS = 110;
 /** Around the centre column a label keeps its side. */
 export const DEAD_BAND = 6;
-/** Another member takes over only with this many times the visible cells. */
+/**
+ * Another member takes over only with this many times the visible cells,
+ * and at least SWITCH_MARGIN more (on a few cells, a ratio is just noise).
+ */
 export const MEMBER_SWITCH = 1.5;
-/** A member with fewer visible cells than this doesn't count as showing. */
+export const SWITCH_MARGIN = 3;
+/**
+ * Visibility counts a member's cells near its head (within KEEP_SNAP of the
+ * anchor), not its stem. A member needs this many to start showing...
+ */
 export const MIN_VISIBLE = 3;
+/** ...but the member already pointed at keeps showing down to this many... */
+export const KEEP_VISIBLE = 1;
+/** ...and a group that has gone hidden needs this many to come back. */
+export const REAPPEAR = 6;
 /** How far (cells) to look for a member's own cell when its anchor is covered. */
 export const SNAP = 3;
+/** The kept member may look this far, so a passing leaf doesn't drop it; any further and it would be a stem, not the head. */
+export const KEEP_SNAP = 9;
 
 /**
- * Per group index, carried between frames.
- * @typedef {{ member: number[], side: Array<'left' | 'right' | null>, row: number[] }} LabelState
+ * Per group index, carried between frames: the member pointed at, its
+ * label's side and last row, and whether it showed last frame.
+ * @typedef {{ member: number[], side: Array<'left' | 'right' | null>, row: number[], shown: boolean[] }} LabelState
  */
 
 /** @returns {LabelState} */
@@ -31,6 +45,7 @@ export function createLabelState(groupCount) {
     member: new Array(groupCount).fill(-1),
     side: new Array(groupCount).fill(null),
     row: new Array(groupCount).fill(-1),
+    shown: new Array(groupCount).fill(false),
   };
 }
 
@@ -53,18 +68,23 @@ export function createLabelState(groupCount) {
  */
 export function findTargets(grid, camera, groups, state) {
   const { W, H } = grid;
-  const counts = countVisible(grid);
   const view = makeView(camera);
 
   return groups.map((g, k) => {
-    // Members that show, with where their line would end.
+    // Members that show, with where their line would end. The member kept
+    // from last frame stays in with fewer cells and looks further for one of
+    // its own cells when its anchor is covered, so it isn't dropped for a
+    // frame and swapped with another member (flicker).
     const shown = [];
     g.objs.forEach((obj, i) => {
-      const n = counts.get(obj) ?? 0;
-      if (n < MIN_VISIBLE) return;
-      const cell = anchorCell(grid, obj, projectToCell(g.anchors[i], view, grid, camera.fov));
-      if (cell) shown.push({ obj, n, ...cell });
+      const kept = state.shown[k] && obj === state.member[k];
+      const returning = !state.shown[k] && state.member[k] !== -1;
+      const head = headCells(grid, obj, projectToCell(g.anchors[i], view, grid, camera.fov));
+      if (!head || head.n < (kept ? KEEP_VISIBLE : returning ? REAPPEAR : MIN_VISIBLE)) return;
+      const cell = kept ? head.far : head.near;
+      if (cell) shown.push({ obj, n: head.n, ...cell });
     });
+    state.shown[k] = shown.length > 0;
 
     if (!shown.length) {
       const side = state.side[k] ?? (k % 2 ? 'right' : 'left');
@@ -73,12 +93,20 @@ export function findTargets(grid, camera, groups, state) {
       return { group: k, col: -1, row, hidden: true, side, obj: -1 };
     }
 
-    let pick = shown.reduce((a, b) => (b.n > a.n ? b : a));
+    const mid = W / 2;
     const kept = shown.find((s) => s.obj === state.member[k]);
-    if (kept && pick.n < kept.n * MEMBER_SWITCH) pick = kept;
+    const across = (s) => state.side[k] !== null && (s.col < mid) !== (state.side[k] === 'left');
+    // While the kept member shows at all, the line never moves across the
+    // centre to another: the label would jump sides and, as often as not,
+    // jump back.
+    const beats = (s) => s === kept || !kept
+      || (!(across(s) && !across(kept)) && s.n >= kept.n * MEMBER_SWITCH && s.n - kept.n >= SWITCH_MARGIN);
+    // With the kept member gone, a member on the label's side still wins over one across.
+    const pool = shown.filter(beats);
+    const near = kept ? pool : pool.filter((s) => !across(s));
+    const pick = (near.length ? near : pool).reduce((a, b) => (b.n > a.n ? b : a));
     state.member[k] = pick.obj;
 
-    const mid = W / 2;
     let side = state.side[k];
     if (pick.col < mid - DEAD_BAND / 2) side = 'left';
     else if (pick.col > mid + DEAD_BAND / 2) side = 'right';
@@ -89,42 +117,36 @@ export function findTargets(grid, camera, groups, state) {
   });
 }
 
-/** Front cells per object id. */
-function countVisible(grid) {
-  const counts = new Map();
-  const { invZ, obj } = grid;
-  for (let i = 0; i < invZ.length; i++) {
-    if (invZ[i] === 0) continue;
-    counts.set(obj[i], (counts.get(obj[i]) ?? 0) + 1);
-  }
-  return counts;
-}
-
 /**
- * The cell a member's line ends on: its projected anchor if the member is in
- * front there, else the nearest of its cells within SNAP. Null when the
- * anchor is off the grid or no cell of the member is near it.
+ * A member's visible cells around its projected anchor: how many lie within
+ * KEEP_SNAP, and the nearest within SNAP (`near`) and within KEEP_SNAP
+ * (`far`), where its line would end. Null when the anchor is off the grid.
  */
-function anchorCell(grid, obj, p) {
+function headCells(grid, obj, p) {
   if (!p) return null;
   const c0 = Math.floor(p.col), r0 = Math.floor(p.row);
   if (c0 < 0 || r0 < 0 || c0 >= grid.W || r0 >= grid.H) return null;
-  let best = null, bestD = Infinity;
-  for (let dr = -SNAP; dr <= SNAP; dr++) {
-    for (let dc = -SNAP; dc <= SNAP; dc++) {
+  let n = 0, near = null, far = null, nearD = Infinity, farD = Infinity;
+  for (let dr = -KEEP_SNAP; dr <= KEEP_SNAP; dr++) {
+    for (let dc = -KEEP_SNAP; dc <= KEEP_SNAP; dc++) {
       const c = c0 + dc, r = r0 + dr;
       if (c < 0 || r < 0 || c >= grid.W || r >= grid.H) continue;
       const i = r * grid.W + c;
       if (grid.invZ[i] === 0 || grid.obj[i] !== obj) continue;
+      n++;
       // Rows are about twice as tall as columns are wide.
       const d = dc * dc + 4 * dr * dr;
-      if (d < bestD) {
-        bestD = d;
-        best = { col: c, row: r };
+      if (d < farD) {
+        farD = d;
+        far = { col: c, row: r };
+      }
+      if (Math.abs(dc) <= SNAP && Math.abs(dr) <= SNAP && d < nearD) {
+        nearD = d;
+        near = { col: c, row: r };
       }
     }
   }
-  return best;
+  return { n, near, far };
 }
 
 // ---- overlay --------------------------------------------------------------

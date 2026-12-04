@@ -3,12 +3,14 @@
 // &yaw=&pitch=&dist=&still=1&detail=, ?mode=bouquet&preset=&seed=&shape=
 // &wrap=&ribbon=&style=&accents=pearls,brooch for a bouquet (all but preset
 // and seed override the preset; an empty accents= means none),
-// ?json=1 to open the JSON panel, and ?fx=-rim,-cavity,-glyphs,-cool to
+// ?json=1 to open the JSON panel, ?labels=0 to hide the labels, and
+// ?fx=-rim,-cavity,-glyphs,-cool to
 // switch effects off. The URL follows the controls, so a reload or a shared
 // link shows the same thing.
 import catalog from '../catalog/flowers.json';
 import extrasCatalog from '../catalog/extras.json';
 import { buildBouquet } from '../bouquet/build.js';
+import { groupObjects } from '../bouquet/groups.js';
 import { formatErrors, SHAPES, validateBouquet } from '../bouquet/schema.js';
 import { PRESETS } from './presets.js';
 import { createCamera } from '../engine/math.js';
@@ -28,6 +30,11 @@ const statsEl = $('stats');
 const copyButton = $('copy');
 const bouquetControls = $('bouquet-controls');
 const jsonPanel = $('json');
+const legend = $('legend');
+const a11yList = $('groups-a11y');
+const card = /** @type {HTMLDialogElement} */ ($('info'));
+/** Hover highlights only where there is a real hover (a mouse or trackpad). */
+const canHover = window.matchMedia('(hover: hover)');
 
 const params = new URLSearchParams(location.search);
 const num = (k, d) => (params.has(k) ? Number(params.get(k)) : d);
@@ -56,6 +63,12 @@ const state = {
   objects: [],
   note: '',
   showJson: params.get('json') === '1',
+  labels: params.get('labels') !== '0',
+  /** @type {import('../bouquet/groups.js').LabelGroup[]} */
+  groups: [],
+  /** Group shown in the info card, or -1. */
+  open: -1,
+  hovered: -1,
 };
 const catalogs = { flowers: catalog.flowers, extras: extrasCatalog.extras };
 detailInput.value = String(state.bias);
@@ -123,15 +136,26 @@ const view = createAsciiView(canvas, {
   detail: state.level,
   detailSource: sceneAt,
   detailBias: state.bias,
-  onHover(hit) {
+  onHover(hit, group) {
     statusEl.textContent = hit ? describe(hit) : 'drag to orbit · scroll or pinch to zoom';
+    if (!canHover.matches || state.open >= 0 || group === state.hovered) return;
+    state.hovered = group;
+    view.setHighlight(group);
+  },
+  onTap(_hit, group) {
+    if (group >= 0) openCard(group);
+    else if (state.open >= 0) card.close();
   },
   onStats(s) {
     statsEl.textContent = `${s.cols}×${s.rows} · ${(s.points / 1000).toFixed(1)}k pts · `
       + `detail ${s.detail} · render ${s.renderMs.toFixed(1)} ms · draw ${s.drawMs.toFixed(1)} ms · ${Math.round(s.fps)} fps`;
     state.level = s.detail;
+    syncLegend();
   },
 });
+// Labels change the framing (gutters), so set them, then frame the scene.
+applyLabels();
+view.setScene(first, { reset: true, detail: state.level, source: sceneAt });
 // ?dist= scales the framed distance (0.5 = twice as close), for repeatable shots.
 if (params.has('dist')) {
   view.camera.distance *= num('dist', 1);
@@ -151,9 +175,79 @@ function describe(hit) {
 function refresh({ reset = false } = {}) {
   const next = sceneAt(state.level);
   if (next.color) state.colorId = next.color.id;
+  applyLabels();
   view.setScene(next, { reset, detail: state.level, source: sceneAt });
   renderControls();
 }
+
+// ---- labels, legend and info card -------------------------------------------
+
+/** Label groups for the current bouquet (none in flower mode); closes the card. */
+function applyLabels() {
+  if (state.open >= 0) card.close();
+  state.hovered = -1;
+  state.groups = state.mode === 'bouquet' ? groupObjects(state.objects) : [];
+  view.setLabels(state.labels && state.groups.length ? state.groups : null);
+  const row = (g, tag) => {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.group = String(g.index);
+    b.innerHTML = `${tag ? `<span class="num">${g.index + 1}</span>` : ''}<span class="name"></span> <span class="dim">— <span class="meaning"></span></span>`;
+    b.querySelector('.name').textContent = g.name;
+    b.querySelector('.meaning').textContent = g.meaning;
+    b.onclick = () => openCard(g.index);
+    li.append(b);
+    return li;
+  };
+  legend.replaceChildren(...state.groups.map((g) => row(g, true)));
+  a11yList.replaceChildren(...state.groups.map((g) => row(g, false)));
+  canvas.setAttribute('aria-label', state.groups.length
+    ? 'ASCII bouquet; drag to rotate. Its flowers are listed after it.'
+    : 'ASCII rendering of a flower; drag to rotate');
+  syncLegend();
+}
+
+/** Phone legend: shown with markers; rows of groups not on screen are dimmed. */
+function syncLegend() {
+  const on = view.labelMode === 'markers';
+  legend.hidden = !on;
+  if (!on) return;
+  const shown = new Set();
+  const o = view.overlay;
+  if (o) for (let i = 0; i < o.group.length; i++) if (o.ch[i] && o.group[i] >= 0) shown.add(o.group[i]);
+  for (const b of legend.querySelectorAll('button')) b.classList.toggle('dim', !shown.has(Number(b.dataset.group)));
+}
+
+function openCard(group) {
+  const g = state.groups[group];
+  if (!g) return;
+  state.open = group;
+  view.setHighlight(group);
+  $('info-name').textContent = g.name;
+  $('info-sci').textContent = g.scientificName ?? '';
+  $('info-sci').hidden = !g.scientificName;
+  $('info-meaning').textContent = g.colorMeaning
+    ? `${g.colorMeaning} (${g.colorId})` : g.meaning;
+  // With a colour meaning, the flower's own meaning follows it: "Rose: Love and devotion".
+  const first = state.objects.find((o) => o.obj === g.objs[0]);
+  const general = first?.meaning;
+  $('info-general').textContent = g.colorMeaning && general ? `${first.name}: ${general}` : '';
+  $('info-general').hidden = !(g.colorMeaning && general);
+  if (!card.open) card.showModal();
+}
+
+card.addEventListener('close', () => {
+  state.open = -1;
+  state.hovered = -1;
+  view.setHighlight(-1);
+});
+// A click on the transparent backdrop (outside the card's box) closes it.
+card.addEventListener('click', (e) => {
+  const r = card.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) card.close();
+});
+$('info-close').onclick = () => card.close();
 
 function renderControls() {
   const flowerMode = state.mode === 'flower';
@@ -243,6 +337,13 @@ function renderBouquetControls() {
     return b;
   }));
 
+  const labelsToggle = $('labels-toggle');
+  labelsToggle.setAttribute('aria-pressed', String(state.labels));
+  labelsToggle.onclick = () => {
+    state.labels = !state.labels;
+    refresh();
+  };
+
   const toggle = $('json-toggle');
   toggle.setAttribute('aria-expanded', String(state.showJson));
   toggle.setAttribute('aria-pressed', String(state.showJson));
@@ -256,7 +357,7 @@ function renderBouquetControls() {
 function syncUrl() {
   const url = new URL(location.href);
   const q = url.searchParams;
-  for (const k of ['mode', 'flower', 'color', 'obj', 'preset', 'seed', 'shape', 'wrap', 'ribbon', 'style', 'accents']) q.delete(k);
+  for (const k of ['mode', 'flower', 'color', 'obj', 'preset', 'seed', 'shape', 'wrap', 'ribbon', 'style', 'accents', 'labels']) q.delete(k);
   if (state.mode === 'flower') {
     q.set('flower', state.flower.id);
     if (state.colorId) q.set('color', state.colorId);
@@ -267,6 +368,7 @@ function syncUrl() {
     q.set('seed', String(state.seed));
     for (const k of ['shape', 'wrap', 'ribbon', 'style']) if (state[k]) q.set(k, state[k]);
     if (state.accents) q.set('accents', state.accents.join(','));
+    if (!state.labels) q.set('labels', '0');
   }
   if (url.href !== location.href) history.replaceState(null, '', url);
 }
