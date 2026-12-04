@@ -161,3 +161,9 @@ button[aria-pressed="true"] { border-color: var(--ink); }
   header.bar button { flex: none; }
   .foot #stats { width: 100%; }
 }
+
+/* Simple text pages (landing, and stubs until their phase builds them). */
+.page[hidden] { display: none; }
+.page { max-width: 36rem; margin: 0 auto; padding: 48px 20px; display: grid; gap: 14px; }
+.page h1 { font-size: 20px; }
+.page a { color: var(--ink); }

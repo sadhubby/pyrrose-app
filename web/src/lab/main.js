@@ -10,9 +10,9 @@
 import catalog from '../catalog/flowers.json';
 import extrasCatalog from '../catalog/extras.json';
 import { buildBouquet } from '../bouquet/build.js';
-import { groupObjects } from '../bouquet/groups.js';
 import { formatErrors, SHAPES, validateBouquet } from '../bouquet/schema.js';
 import { PRESETS } from './presets.js';
+import { createLabelsUi } from '../ui/labelsUi.js';
 import { createCamera } from '../engine/math.js';
 import { RAMPS } from '../engine/raster.js';
 import { buildFlower, PART_NAMES } from '../flowers/index.js';
@@ -30,11 +30,12 @@ const statsEl = $('stats');
 const copyButton = $('copy');
 const bouquetControls = $('bouquet-controls');
 const jsonPanel = $('json');
-const legend = $('legend');
-const a11yList = $('groups-a11y');
-const card = /** @type {HTMLDialogElement} */ ($('info'));
-/** Hover highlights only where there is a real hover (a mouse or trackpad). */
-const canHover = window.matchMedia('(hover: hover)');
+const labelsUi = createLabelsUi({
+  canvas,
+  legend: $('legend'),
+  a11yList: $('groups-a11y'),
+  card: /** @type {HTMLDialogElement} */ ($('info')),
+});
 
 const params = new URLSearchParams(location.search);
 const num = (k, d) => (params.has(k) ? Number(params.get(k)) : d);
@@ -64,11 +65,6 @@ const state = {
   note: '',
   showJson: params.get('json') === '1',
   labels: params.get('labels') !== '0',
-  /** @type {import('../bouquet/groups.js').LabelGroup[]} */
-  groups: [],
-  /** Group shown in the info card, or -1. */
-  open: -1,
-  hovered: -1,
 };
 const catalogs = { flowers: catalog.flowers, extras: extrasCatalog.extras };
 detailInput.value = String(state.bias);
@@ -138,21 +134,17 @@ const view = createAsciiView(canvas, {
   detailBias: state.bias,
   onHover(hit, group) {
     statusEl.textContent = hit ? describe(hit) : 'drag to orbit · scroll or pinch to zoom';
-    if (!canHover.matches || state.open >= 0 || group === state.hovered) return;
-    state.hovered = group;
-    view.setHighlight(group);
+    labelsUi.onHover(hit, group);
   },
-  onTap(_hit, group) {
-    if (group >= 0) openCard(group);
-    else if (state.open >= 0) card.close();
-  },
+  onTap: labelsUi.onTap,
   onStats(s) {
     statsEl.textContent = `${s.cols}×${s.rows} · ${(s.points / 1000).toFixed(1)}k pts · `
       + `detail ${s.detail} · render ${s.renderMs.toFixed(1)} ms · draw ${s.drawMs.toFixed(1)} ms · ${Math.round(s.fps)} fps`;
     state.level = s.detail;
-    syncLegend();
+    labelsUi.sync();
   },
 });
+labelsUi.attach(view);
 // Labels change the framing (gutters), so set them, then frame the scene.
 applyLabels();
 view.setScene(first, { reset: true, detail: state.level, source: sceneAt });
@@ -180,74 +172,12 @@ function refresh({ reset = false } = {}) {
   renderControls();
 }
 
-// ---- labels, legend and info card -------------------------------------------
+// ---- labels -------------------------------------------------------------------
 
-/** Label groups for the current bouquet (none in flower mode); closes the card. */
+/** Labels for the current bouquet (none in flower mode). Set before setScene: they change framing. */
 function applyLabels() {
-  if (state.open >= 0) card.close();
-  state.hovered = -1;
-  state.groups = state.mode === 'bouquet' ? groupObjects(state.objects) : [];
-  view.setLabels(state.labels && state.groups.length ? state.groups : null);
-  const row = (g, tag) => {
-    const li = document.createElement('li');
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.dataset.group = String(g.index);
-    b.innerHTML = `${tag ? `<span class="num">${g.index + 1}</span>` : ''}<span class="name"></span> <span class="dim">— <span class="meaning"></span></span>`;
-    b.querySelector('.name').textContent = g.name;
-    b.querySelector('.meaning').textContent = g.meaning;
-    b.onclick = () => openCard(g.index);
-    li.append(b);
-    return li;
-  };
-  legend.replaceChildren(...state.groups.map((g) => row(g, true)));
-  a11yList.replaceChildren(...state.groups.map((g) => row(g, false)));
-  canvas.setAttribute('aria-label', state.groups.length
-    ? 'ASCII bouquet; drag to rotate. Its flowers are listed after it.'
-    : 'ASCII rendering of a flower; drag to rotate');
-  syncLegend();
+  labelsUi.setBouquet(state.mode === 'bouquet' ? state.objects : null, { labels: state.labels });
 }
-
-/** Phone legend: shown with markers; rows of groups not on screen are dimmed. */
-function syncLegend() {
-  const on = view.labelMode === 'markers';
-  legend.hidden = !on;
-  if (!on) return;
-  const shown = new Set();
-  const o = view.overlay;
-  if (o) for (let i = 0; i < o.group.length; i++) if (o.ch[i] && o.group[i] >= 0) shown.add(o.group[i]);
-  for (const b of legend.querySelectorAll('button')) b.classList.toggle('dim', !shown.has(Number(b.dataset.group)));
-}
-
-function openCard(group) {
-  const g = state.groups[group];
-  if (!g) return;
-  state.open = group;
-  view.setHighlight(group);
-  $('info-name').textContent = g.name;
-  $('info-sci').textContent = g.scientificName ?? '';
-  $('info-sci').hidden = !g.scientificName;
-  $('info-meaning').textContent = g.colorMeaning
-    ? `${g.colorMeaning} (${g.colorId})` : g.meaning;
-  // With a colour meaning, the flower's own meaning follows it: "Rose: Love and devotion".
-  const first = state.objects.find((o) => o.obj === g.objs[0]);
-  const general = first?.meaning;
-  $('info-general').textContent = g.colorMeaning && general ? `${first.name}: ${general}` : '';
-  $('info-general').hidden = !(g.colorMeaning && general);
-  if (!card.open) card.showModal();
-}
-
-card.addEventListener('close', () => {
-  state.open = -1;
-  state.hovered = -1;
-  view.setHighlight(-1);
-});
-// A click on the transparent backdrop (outside the card's box) closes it.
-card.addEventListener('click', (e) => {
-  const r = card.getBoundingClientRect();
-  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) card.close();
-});
-$('info-close').onclick = () => card.close();
 
 function renderControls() {
   const flowerMode = state.mode === 'flower';

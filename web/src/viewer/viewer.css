@@ -1,0 +1,26 @@
+/* Bare recipient page (Phase D). Phase F restyles it with the reveal. */
+.viewer {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr);
+  height: 100dvh;
+}
+.viewer #ascii { grid-area: 1 / 1; }
+.viewer .legend { grid-area: 2 / 1; }
+.viewer .sr-list { grid-area: 1 / 1; }
+.viewer[data-state="problem"] { display: block; }
+.viewer[data-state="problem"] #ascii { display: none; }
+
+.note {
+  grid-area: 3 / 1;
+  padding: 10px 14px 14px;
+  border-top: 1px solid var(--line);
+  max-height: 30dvh;
+  overflow: auto;
+  display: grid;
+  gap: 6px;
+}
+.note[hidden] { display: none; }
+.note .message { white-space: pre-wrap; }
+.note p:empty { display: none; }
+.note a { color: var(--ink); }
