@@ -175,6 +175,8 @@ below about 0.1 was invisible (under one character). Shipped values:
 | sunflower | 0.05 | 20° |
 | peony | 0.09 | 14° |
 | ranunculus | 0.14 | 12° |
+| lily | 0.1 | 14° |
+| lavender | 0.12 | 6° |
 
 The sunflower first had a 35° nod. That turned its face sideways in a
 bouquet, so only the back of the head showed.

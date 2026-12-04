@@ -100,6 +100,13 @@ Shape tips:
   hard back inward. Petals that only lean out leave a flat-topped cone, or
   a flat underside seen from the side. Compare the bloom's height to its
   width: a bomb peony is about 0.6, a ranunculus about 0.55.
+- **Spike flowers** (lavender): build the spike rising *up* from the
+  origin, with the stem running up inside it. The layout puts the origin on
+  the dome, so a spike hanging down from it disappears among the other
+  blooms. Real lavender stands above them.
+- Tiny repeated parts (buds) hit the minimum samples per part, so their
+  point count stops halving with detail. Sample them with a higher detail
+  factor (lavender uses 2×) so lower detail still saves points.
 - Pale colours shade toward white at ASCII sizes. Pick a blush or pastel a
   step deeper than the real flower, or it reads as white in a bouquet.
 - `fullness` above about 0.7 narrows the outline toward a soft point (tulip).

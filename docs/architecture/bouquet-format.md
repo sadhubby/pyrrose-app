@@ -197,5 +197,10 @@ building to a worker or spread it over several idle callbacks.
   breath = everlasting love) are common modern ones. They still need
   checking against Greenaway (1884), as `docs/guides/bouquet-research.md`
   recommends. So do the B2 flowers' meanings: peony = bashfulness and
-  ranunculus = radiant charm, both written from memory of Greenaway's list
-  ("shame, bashfulness"; "you are radiant with charms").
+  ranunculus = radiant charm, lily = majesty (white: purity), all written
+  from memory of Greenaway's list ("shame, bashfulness"; "you are radiant
+  with charms"; imperial lily "majesty", white lily "purity, sweetness").
+- **Lavender means "devotion", a modern meaning, not Greenaway's.**
+  Greenaway's list is believed to give lavender as "distrust" (not yet
+  checked), which is the wrong message for a gift. The user chose to keep
+  "devotion" (2026-12-04) whatever the book says.

@@ -58,6 +58,23 @@ export const PRESETS = [
     },
   },
   {
+    id: 'lily',
+    name: 'Summer lily',
+    bouquet: {
+      seed: 2718,
+      shape: 'round',
+      stems: [
+        { flower: 'lily', color: 'white', count: 3 },
+        { flower: 'lavender', color: 'purple', count: 9 },
+        { flower: 'daisy', color: 'white', count: 5 },
+      ],
+      filler: [{ id: 'babys-breath', count: 3 }],
+      greenery: [{ id: 'fern', count: 4 }],
+      wrap: { id: 'kraft' },
+      ribbon: { id: 'twine', style: 'bow' },
+    },
+  },
+  {
     id: 'mixed',
     name: 'Mixed (30 stems)',
     bouquet: {

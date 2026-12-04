@@ -96,6 +96,37 @@
         { "id": "white", "hex": "#f5f0e6" },
         { "id": "yellow", "hex": "#f5c842" }
       ]
+    },
+    {
+      "id": "lily",
+      "name": "Lily",
+      "scientificName": "Lilium",
+      "meaning": "Majesty",
+      "accent": "#ec7fa6",
+      "recipe": "lily",
+      "role": "focal",
+      "headRadius": 0.52,
+      "stem": { "wobble": 0.1, "nod": 14 },
+      "colors": [
+        { "id": "white", "hex": "#f5f1ea", "meaning": "Purity" },
+        { "id": "pink", "hex": "#ec7fa6" },
+        { "id": "orange", "hex": "#f08a3c" }
+      ]
+    },
+    {
+      "id": "lavender",
+      "name": "Lavender",
+      "scientificName": "Lavandula angustifolia",
+      "meaning": "Devotion",
+      "accent": "#9a7fd0",
+      "recipe": "lavender",
+      "role": "secondary",
+      "headRadius": 0.16,
+      "stem": { "wobble": 0.12, "nod": 6 },
+      "colors": [
+        { "id": "purple", "hex": "#9a7fd0" },
+        { "id": "deep", "hex": "#7a5bc0" }
+      ]
     }
   ]
 }
