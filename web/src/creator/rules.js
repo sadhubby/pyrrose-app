@@ -77,8 +77,30 @@ export function fillerHint(b, catalogs) {
   return "Filler such as baby's breath, about 3 for each focal flower, softens the gaps.";
 }
 
+/** Vines a cascade gets when it is picked with none: the schema needs at least one. */
+const CASCADE_VINES = Object.freeze([{ id: 'ivy', count: 2 }]);
+
+/**
+ * The bouquet in another shape. A cascade is its trailing vines, and the
+ * schema refuses one without, so picking cascade with no vines adds ivy.
+ * @returns {object} a new bouquet; the input is not changed
+ */
+export function withShape(b, shape) {
+  const out = { ...b, shape };
+  if (shape === 'cascade' && trailingTotal(b) === 0) out.trailing = CASCADE_VINES.map((v) => ({ ...v }));
+  return out;
+}
+
+/** Whether one can be taken off an entry: a cascade keeps at least one vine. */
+export function canDecrease(b, list, _index) {
+  if (list === 'trailing' && b.shape === 'cascade' && trailingTotal(b) <= 1) {
+    return { ok: false, reason: 'A cascade needs at least one vine' };
+  }
+  return { ok: true };
+}
+
 export function cascadeHint(b) {
-  return b.shape === 'cascade' && trailingTotal(b) === 0 ? 'Add a vine in step 3 for the trailing look.' : null;
+  return b.shape === 'cascade' ? 'A cascade trails vines down the front; change them in step 3.' : null;
 }
 
 const capitalise = (s) => s.charAt(0).toUpperCase() + s.slice(1);

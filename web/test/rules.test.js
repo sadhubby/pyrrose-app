@@ -4,8 +4,8 @@ import extrasCatalog from '../src/catalog/extras.json';
 import { validateBouquet } from '../src/bouquet/schema.js';
 import { STARTER } from '../src/creator/draft.js';
 import {
-  balanceHint, blocker, canAdd, canIncrease, cascadeHint, describeBouquet, extrasTotal, fillerHint,
-  meaningLine, stemTotal, SWATCHES, textLength, trailingTotal,
+  balanceHint, blocker, canAdd, canDecrease, canIncrease, cascadeHint, describeBouquet, extrasTotal, fillerHint,
+  meaningLine, stemTotal, SWATCHES, textLength, trailingTotal, withShape,
 } from '../src/creator/rules.js';
 import { shapeThumb } from '../src/creator/thumbs.js';
 
@@ -61,10 +61,38 @@ describe('blockers and hints', () => {
     expect(fillerHint(b({ stems: [roses(3)], filler: [{ id: 'babys-breath', count: 6 }] }), catalogs)).toBe(null);
   });
 
-  it('asks for a vine on a cascade', () => {
-    expect(cascadeHint(b({ shape: 'cascade' }))).toMatch(/vine/);
-    expect(cascadeHint(b({ shape: 'cascade', trailing: [{ id: 'ivy', count: 1 }] }))).toBe(null);
+  it('points a cascade at its vines', () => {
+    expect(cascadeHint(b({ shape: 'cascade', trailing: [{ id: 'ivy', count: 2 }] }))).toMatch(/step 3/);
     expect(cascadeHint(b({ shape: 'round' }))).toBe(null);
+  });
+});
+
+describe('cascade keeps its vines', () => {
+  // The schema refuses a cascade with no trailing vine, and an invalid draft
+  // is dropped on reload, so the creator must never make one.
+  const starter = validateBouquet(STARTER, catalogs).bouquet;
+
+  it('adds ivy when a cascade is picked with no vines', () => {
+    const c = withShape(starter, 'cascade');
+    expect(c.shape).toBe('cascade');
+    expect(c.trailing).toEqual([{ id: 'ivy', count: 2 }]);
+    expect(validateBouquet(c, catalogs).ok).toBe(true);
+    expect(starter.trailing).toEqual([]); // the input is not changed
+  });
+
+  it('keeps vines already chosen, and adds none for other shapes', () => {
+    const jasmine = { ...starter, trailing: [{ id: 'jasmine', count: 1 }] };
+    expect(withShape(jasmine, 'cascade').trailing).toEqual([{ id: 'jasmine', count: 1 }]);
+    expect(withShape(starter, 'posy')).toEqual({ ...starter, shape: 'posy' });
+  });
+
+  it("won't take a cascade's last vine away", () => {
+    const one = b({ shape: 'cascade', trailing: [{ id: 'ivy', count: 1 }] });
+    expect(canDecrease(one, 'trailing', 0)).toEqual({ ok: false, reason: 'A cascade needs at least one vine' });
+    const two = b({ shape: 'cascade', trailing: [{ id: 'ivy', count: 1 }, { id: 'jasmine', count: 1 }] });
+    expect(canDecrease(two, 'trailing', 0)).toEqual({ ok: true });
+    expect(canDecrease(b({ trailing: [{ id: 'ivy', count: 1 }] }), 'trailing', 0)).toEqual({ ok: true });
+    expect(canDecrease(b({ stems: [roses(1)] }), 'stems', 0)).toEqual({ ok: true });
   });
 });
 
