@@ -86,3 +86,29 @@
 .picker[hidden] { display: none; }
 .pick { text-align: left; min-height: 44px; }
 .pick:disabled { opacity: 0.4; cursor: default; }
+
+/* Finishing: pressable choices. */
+.choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.choice { min-height: 44px; }
+.choice[aria-checked="true"], .choice[aria-pressed="true"] { border-color: var(--ink); }
+.sections section > * + * { margin-top: 6px; }
+
+/* Note and song. */
+.fields { display: grid; gap: 12px; }
+.field { display: grid; gap: 4px; }
+.field input, .field textarea, .link {
+  font: inherit; color: var(--ink); background: transparent;
+  border: 1px solid var(--line); border-radius: 4px; padding: 10px; min-height: 44px; width: 100%;
+}
+.field textarea { resize: vertical; }
+.field input:focus, .field textarea:focus, .link:focus { outline: none; border-color: var(--dim); }
+.field .count { font-size: 11px; justify-self: end; }
+.player iframe { width: 100%; border: 0; border-radius: 12px; }
+
+/* Send. */
+.summary { line-height: 1.5; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.actions button { min-height: 44px; }
+.actions button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.actions button:disabled { opacity: 0.4; }
+.actions .open { color: var(--ink); padding: 0 8px; }
