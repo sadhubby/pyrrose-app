@@ -5,6 +5,7 @@ import {
   RAMPS, buildPaletteCss, createGrid, hexToRgb, hitTest, rampChar, render, SHADES,
 } from '../src/engine/raster.js';
 import { steps } from '../src/flowers/parts.js';
+import { requiredDetail } from '../src/engine/detail.js';
 
 /** Square plane facing +z (toward a camera at yaw 0), centred at (0, 0, z). */
 function plane(cloud, size, z, tag, facing = 1) {
@@ -43,19 +44,18 @@ describe('render', () => {
     expect(lit(-1)).toBeCloseTo(lit(1), 5);
   });
 
-  it('leaves no holes or see-through cells inside a sampled sphere', () => {
-    // Front hemisphere (z ≥ 0, facing the camera at yaw 0) is pal 1, back is pal 2.
-    const cloud = createCloud();
-    const n = steps(Math.PI, 1);
-    sphere(cloud, [0, 0, 0], 1, n, { pal: 1, part: 1, obj: 0 });
-    for (let i = 0; i < cloud.n; i++) if (cloud.pos[i * 3 + 2] < 0) cloud.pal[i] = 2;
-
+  it('leaves no holes, see-through cells or stray edge characters inside a sphere sampled at the required detail', () => {
     const grid = createGrid(120, 60, 0.5);
     const cam = createCamera({ fov: 40 * 0.0174533 });
     cam.distance = frameDistance({ size: [2, 2, 2] }, cam.fov, 1) * 0.92;
+    const detail = requiredDetail({ camera: cam, grid, radius: 1 });
+
+    // Front hemisphere (z ≥ 0, facing the camera at yaw 0) is pal 1, back is pal 2.
+    const cloud = createCloud();
+    sphere(cloud, [0, 0, 0], 1, steps(Math.PI, detail), { pal: 1, part: 1, obj: 0 });
+    for (let i = 0; i < cloud.n; i++) if (cloud.pos[i * 3 + 2] < 0) cloud.pal[i] = 2;
     render(cloud, cam, grid);
 
-    // Every cell well inside the silhouette must show the front hemisphere.
     let inside = 0;
     for (let r = 0; r < grid.H; r++) {
       for (let c = 0; c < grid.W; c++) {
@@ -65,10 +65,25 @@ describe('render', () => {
         const hit = hitTest(grid, c, r);
         expect(hit, `cell ${c},${r}`).not.toBeNull();
         expect(hit.pal, `cell ${c},${r}`).toBe(1);
+        expect(grid.glyph[r * grid.W + c], `cell ${c},${r} glyph`).toBe(0);
         inside++;
       }
     }
     expect(inside).toBeGreaterThan(1500);
+  });
+
+  it('draws shape characters along a silhouette', () => {
+    const cloud = createCloud();
+    const n = steps(Math.PI, 3);
+    sphere(cloud, [0, 0, 0], 1, n, { pal: 1, part: 1, obj: 0 });
+    const grid = createGrid(120, 60, 0.5);
+    const cam = createCamera({ distance: 3.4 });
+    render(cloud, cam, grid);
+    const glyphs = new Set();
+    for (let i = 0; i < grid.W * grid.H; i++) if (grid.glyph[i]) glyphs.add(String.fromCharCode(grid.glyph[i]));
+    // A circle's outline needs rising and falling diagonals and flat tops/bottoms.
+    for (const ch of ['/', '\\']) expect(glyphs.has(ch), `has ${ch}`).toBe(true);
+    expect(glyphs.has('_') || glyphs.has('"')).toBe(true);
   });
 
   it('keys colour as palette × shade', () => {
@@ -92,9 +107,17 @@ describe('ramps and palette', () => {
   });
 
   it('builds one CSS colour per key, brightest at the base colour', () => {
-    const css = buildPaletteCss([null, hexToRgb('#ff8000')]);
+    const css = buildPaletteCss([null, hexToRgb('#ff8000')], { cool: false });
     expect(css).toHaveLength(2 * SHADES);
     expect(css[SHADES + SHADES - 1]).toBe('rgb(255,128,0)');
     expect(css[SHADES]).toBe('rgb(64,32,0)');
+  });
+
+  it('tints shadows cool but leaves the brightest shade alone', () => {
+    const css = buildPaletteCss([null, [200, 200, 200]]);
+    expect(css[SHADES + SHADES - 1]).toBe('rgb(200,200,200)');
+    const [r, g, b] = css[SHADES].match(/\d+/g).map(Number);
+    expect(b).toBeGreaterThan(g);
+    expect(g).toBeGreaterThan(r);
   });
 });

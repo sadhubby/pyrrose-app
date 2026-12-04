@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DEG, PITCH_LIMIT, clampCamera, createCamera, frameDistance, makeView, projectToCell,
+  DEG, PITCH_LIMIT, clampCamera, createCamera, frameDistance, makeView, projectToCell, unprojectCell,
 } from '../src/engine/math.js';
 
 const grid = (W = 120, H = 60, cellAspect = 0.5) => ({ W, H, cellAspect });
@@ -33,6 +33,17 @@ describe('projection', () => {
     const edge = Math.tan(20 * DEG) * 4;
     const p = projectToCell([0, edge, 0], makeView(cam), grid(), cam.fov);
     expect(p.row).toBeCloseTo(0, 6);
+  });
+
+  it('unprojectCell inverts projectToCell', () => {
+    const cam = createCamera({ target: [0.2, -0.4, 0.1], yaw: 1.1, pitch: -0.3, distance: 4 });
+    const view = makeView(cam);
+    const g = grid(90, 50, 0.55);
+    for (const p of [[0.3, 0.2, -0.5], [-1, 0.5, 0.4], [0, -1, 0]]) {
+      const c = projectToCell(p, view, g, cam.fov);
+      const back = unprojectCell(c.col, c.row, 1 / c.z, view, g, cam.fov);
+      for (let a = 0; a < 3; a++) expect(back[a]).toBeCloseTo(p[a], 4);
+    }
   });
 
   it('rejects points behind the eye', () => {

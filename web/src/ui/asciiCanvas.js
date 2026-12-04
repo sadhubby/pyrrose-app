@@ -1,6 +1,7 @@
 // Browser view for the ASCII engine: fits a character grid to a <canvas>,
 // draws coloured runs, and turns pointer/touch/wheel input into an orbit.
-import { clampCamera, frameDistance } from '../engine/math.js';
+import { clampCamera, frameDistance, makeView, unprojectCell } from '../engine/math.js';
+import { requiredDetail } from '../engine/detail.js';
 import { buildPaletteCss, charAt, createGrid, hitTest, RAMPS, render } from '../engine/raster.js';
 import { toText } from '../engine/export.js';
 
@@ -25,6 +26,11 @@ const AUTO_ROTATE = 0.25; // radians per second
  * @param {string} [o.ramp]
  * @param {(hit: ReturnType<typeof hitTest>) => void} [o.onHover]
  * @param {(stats: object) => void} [o.onStats]
+ * @param {boolean} [o.still] never auto-rotate (reproducible screenshots)
+ * @param {import('../engine/raster.js').RenderOptions & { cool?: boolean }} [o.renderOptions]
+ * @param {(level: number) => object} [o.detailSource] rebuilds the scene at a detail level
+ * @param {number} [o.detail] detail level the initial scene was built at (default 1)
+ * @param {number} [o.detailBias] multiplies the detail zoom asks for (default 1)
  */
 export function createAsciiView(canvas, o) {
   const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d', { alpha: false }));
@@ -32,10 +38,14 @@ export function createAsciiView(canvas, o) {
   let cloud = o.cloud;
   let bounds = o.bounds;
   let focus = o.focus ?? o.bounds;
-  let paletteCss = buildPaletteCss(o.palette);
+  let palette = o.palette;
   let ramp = o.ramp ?? RAMPS.classic;
-  /** @type {Parameters<typeof render>[3]} */
   let renderOptions = o.renderOptions ?? {};
+  let paletteCss = buildPaletteCss(palette, { cool: renderOptions.cool !== false });
+  let detailSource = o.detailSource ?? null;
+  let detailBias = o.detailBias ?? 1;
+  let level = o.detail ?? 1;
+  let pendingLevel = 0;
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let grid = createGrid(1, 1);
@@ -47,7 +57,7 @@ export function createAsciiView(canvas, o) {
   let lastInput = performance.now();
   let lastMove = 0;
   let lastFrame = performance.now();
-  const stats = { renderMs: 0, drawMs: 0, fps: 60, cols: 0, rows: 0, points: 0 };
+  const stats = { renderMs: 0, drawMs: 0, fps: 60, cols: 0, rows: 0, points: 0, detail: level };
 
   // ---- layout -------------------------------------------------------------
 
@@ -131,6 +141,44 @@ export function createAsciiView(canvas, o) {
     stats.renderMs += (t1 - t0 - stats.renderMs) * a;
     stats.drawMs += (t2 - t1 - stats.drawMs) * a;
     stats.points = cloud.n;
+    stats.detail = level;
+    checkDetail();
+  }
+
+  // ---- detail follows zoom --------------------------------------------------
+
+  const idle = (fn) => (window.requestIdleCallback
+    ? window.requestIdleCallback(fn, { timeout: 120 })
+    : setTimeout(fn, 16));
+
+  /** Schedules a rebuild when the zoom needs a different sampling density. */
+  function checkDetail() {
+    if (!detailSource || pendingLevel) return;
+    const radius = Math.max(...focus.size) / 2;
+    const want = requiredDetail({
+      camera, grid, radius, bias: detailBias,
+      basePoints: cloud.n / (level * level),
+    });
+    if (want === level) return;
+    pendingLevel = want;
+    idle(() => {
+      const target = pendingLevel;
+      const next = detailSource?.(target);
+      pendingLevel = 0;
+      if (!next) return;
+      level = target;
+      applyScene(next, false);
+    });
+  }
+
+  function applyScene(next, reset) {
+    cloud = next.cloud;
+    bounds = next.bounds;
+    focus = next.focus ?? next.bounds;
+    palette = next.palette;
+    paletteCss = buildPaletteCss(palette, { cool: renderOptions.cool !== false });
+    reframe(reset);
+    dirty = true;
   }
 
   // ---- animation loop ---------------------------------------------------------
@@ -142,7 +190,7 @@ export function createAsciiView(canvas, o) {
     lastFrame = now;
     stats.fps += (1 / Math.max(dt, 1e-3) - stats.fps) * 0.1;
 
-    const still = reducedMotion.matches;
+    const still = reducedMotion.matches || o.still;
     if (pointers.size === 0 && !still) {
       if (Math.abs(velYaw) > 0.01 || Math.abs(velPitch) > 0.01) {
         camera.yaw += velYaw * dt;
@@ -213,7 +261,8 @@ export function createAsciiView(canvas, o) {
       velPitch = clampSpin(velPitch + (dPitch / dt - velPitch) * k);
       lastMove = now;
     } else if (pointers.size === 2 && pinchStart > 0) {
-      camera.distance = pinchDistance * (pinchStart / Math.max(1, pinchSpan()));
+      const [a, b] = [...pointers.values()];
+      zoomAt(pinchDistance * (pinchStart / Math.max(1, pinchSpan())), (a.x + b.x) / 2, (a.y + b.y) / 2);
     }
     clampCamera(camera, minDistance, maxDistance);
     dirty = true;
@@ -230,12 +279,33 @@ export function createAsciiView(canvas, o) {
     lastMove = 0;
   }
 
-  function onWheel(e) {
-    e.preventDefault();
-    camera.distance *= Math.exp(e.deltaY * 0.001);
+  /**
+   * Changes the camera distance, keeping what is under (clientX, clientY)
+   * roughly in place: zooming in slides the orbit target toward the surface
+   * under the pointer, zooming out eases it back toward the framed centre.
+   */
+  function zoomAt(newDistance, clientX, clientY) {
+    const old = camera.distance;
+    camera.distance = newDistance;
     clampCamera(camera, minDistance, maxDistance);
+    const frac = 1 - camera.distance / old; // > 0 zooming in
+    const [col, row] = cellAt({ clientX, clientY });
+    const ci = Math.floor(row) * grid.W + Math.floor(col);
+    const t = camera.target;
+    if (frac > 0 && col >= 0 && row >= 0 && col < grid.W && row < grid.H && grid.invZ[ci] > 0) {
+      const p = unprojectCell(col, row, grid.invZ[ci], makeView({ ...camera, distance: old }), grid, camera.fov);
+      for (let a = 0; a < 3; a++) t[a] += (p[a] - t[a]) * frac;
+    } else if (frac < 0) {
+      const k = Math.min(1, -frac * 2);
+      for (let a = 0; a < 3; a++) t[a] += (focus.center[a] - t[a]) * k;
+    }
     lastInput = performance.now();
     dirty = true;
+  }
+
+  function onWheel(e) {
+    e.preventDefault();
+    zoomAt(camera.distance * Math.exp(e.deltaY * 0.001), e.clientX, e.clientY);
   }
 
   const clampSpin = (v) => Math.max(-MAX_SPIN, Math.min(MAX_SPIN, v));
@@ -260,18 +330,25 @@ export function createAsciiView(canvas, o) {
     get grid() { return grid; },
     /** Cell geometry in CSS pixels relative to the canvas (for overlays). */
     get layout() { return { cellW, cellH, originX, originY }; },
-    /** Swaps the drawn cloud; `reset` re-frames the camera on the new bounds. */
-    setScene(next, { reset = false } = {}) {
-      cloud = next.cloud;
-      bounds = next.bounds;
-      focus = next.focus ?? next.bounds;
-      paletteCss = buildPaletteCss(next.palette);
-      reframe(reset);
-      dirty = true;
+    /**
+     * Swaps the drawn scene; `reset` re-frames the camera on its focus.
+     * `detail` is the level it was built at; `source` replaces the rebuild hook.
+     */
+    setScene(next, { reset = false, detail = level, source = detailSource } = {}) {
+      level = detail;
+      detailSource = source;
+      pendingLevel = 0;
+      applyScene(next, reset);
     },
-    /** Overrides engine render options (lighting, edges, hole fill). */
+    /** Overrides engine render options (lighting, glyphs, cavity, cool shadows…). */
     setRenderOptions(next) {
       renderOptions = { ...renderOptions, ...next };
+      paletteCss = buildPaletteCss(palette, { cool: renderOptions.cool !== false });
+      dirty = true;
+    },
+    /** Scales the detail zoom asks for (1 = default). */
+    setDetailBias(bias) {
+      detailBias = bias;
       dirty = true;
     },
     setRamp(next) {
