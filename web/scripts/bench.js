@@ -5,6 +5,11 @@ import { appendCloud, computeBounds, createCloud } from '../src/engine/sample.js
 import { createGrid, render } from '../src/engine/raster.js';
 import { GOLDEN, placement } from '../src/flowers/parts.js';
 import { buildRose } from '../src/flowers/rose.js';
+import { buildBouquet } from '../src/bouquet/build.js';
+import { validateBouquet } from '../src/bouquet/schema.js';
+import { PRESETS } from '../src/lab/presets.js';
+import flowers from '../src/catalog/flowers.json' with { type: 'json' };
+import extras from '../src/catalog/extras.json' with { type: 'json' };
 
 const FRAMES = 200;
 const STEMS = 30;
@@ -35,7 +40,7 @@ function bench(label, cloud, W, H) {
     render(cloud, cam, grid);
   }
   const ms = (performance.now() - t0) / FRAMES;
-  console.log(`${label.padEnd(28)} ${String(cloud.n).padStart(7)} pts  ${W}×${H}  ${ms.toFixed(2)} ms/frame`);
+  console.log(`${label.padEnd(34)} ${String(cloud.n).padStart(7)} pts  ${W}×${H}  ${ms.toFixed(2)} ms/frame`);
   return ms;
 }
 
@@ -46,3 +51,14 @@ bench('1 rose, detail 1', single, 140, 46);
 bench('30 roses, detail 1', bouquet(1), 140, 46);
 bench('30 roses, detail 0.6', bouquet(0.6), 140, 46);
 bench('30 roses, detail 0.6 (phone)', bouquet(0.6), 64, 64);
+
+// The real thing: the 30-stem "mixed" preset through schema → arrange → build.
+const catalogs = { flowers: flowers.flowers, extras: extras.extras };
+const mixed = validateBouquet(PRESETS.find((p) => p.id === 'mixed').bouquet, catalogs).bouquet;
+for (const detail of [0.6, 1]) {
+  const t0 = performance.now();
+  const { cloud } = buildBouquet(mixed, catalogs, { detail });
+  const buildMs = performance.now() - t0;
+  bench(`mixed preset, detail ${detail}`, cloud, 140, 46);
+  console.log(`${''.padEnd(34)} built in ${buildMs.toFixed(0)} ms`);
+}

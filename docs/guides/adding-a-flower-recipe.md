@@ -17,9 +17,15 @@ Create `web/src/flowers/<name>.js` and export three things:
 - `<name>Palette(petalRgb)`: returns an array indexed by `PAL`. Greens and
   centre colours are fixed per recipe. Petal tones are derived from
   `petalRgb`.
-- `build<Name>(cloud, { detail = 1, obj = 0 })`: adds the points. Tag every
-  point with `{ pal, part: PART.<x>, obj }`.
-- Start the build with `const rng = createRng('<name>:' + obj)` (from
+- `build<Name>(cloud, options)`: adds the points. Tag every point with
+  `{ pal, part: PART.<x>, obj }`. The options are `RecipeOptions` in
+  `parts.js`:
+  - `detail`, `obj` and `stem` for every flower
+  - in a bouquet, also `length`, `bindAt`, `variant` and `wobbleScale`
+
+  Support all of them; see "In a bouquet" below.
+- Start the build with `const rng = createRng('<name>:' + variant)`, where
+  `variant` defaults to `obj`, (from
   `engine/random.js`) and jitter lengths, widths and angles a few percent
   with `rng.jitter()`. Every copy of a flower in a bouquet then looks a
   little different, but always the same way. Draw all jitter in a fixed order
@@ -33,7 +39,9 @@ Building blocks from `parts.js` and `engine/sample.js`:
 | `placement({ yaw, tilt, r0, at, spin })` | lean a sheet out by `tilt`, push it `r0` from the axis, turn it to `yaw`, move it to `at` |
 | `midrib(cloud, fn, length, detail, tag, xf, { from, to })` | a raised vein line along a leaf, in a darker tone |
 | `surface(cloud, fn, steps(len, detail), steps(width, detail), tag, xf)` | sample a sheet |
-| `tube(cloud, stemCurve(top, bottom, bend, yaw), radius, steps(...), ringSteps(radius, detail), tag)` | stems and petioles |
+| `naturalStem({ top, bottom, radius, rng, wobble, nod, nodes })` | a seeded, bent stem: `curve`, `radius`, `frame(t)` and `headXf` (see below) |
+| `tube(cloud, curve, radius, steps(...), ringSteps(radius, detail), tag, xf)` | stems, petioles, thorns |
+| `transformRange`, `composeXf`, `pivotXf` (`engine/sample.js`) | tilt a finished bloom; attach parts in a stem's frame |
 | `sphere(cloud, center, r, steps, tag)` | hips, buds, flower centres |
 | `GOLDEN` | 137.5°, for spiral petal arrangements |
 
@@ -44,7 +52,41 @@ Conventions:
   spacing constant, so `detail` scales the whole flower evenly and the hole
   test stays valid.
 
+Stems:
+
+- Build the bloom (petals, sepals, hip) upright on +y first and note
+  `cloud.n`. Then make the stem with `naturalStem` and lean the bloom onto it
+  with `transformRange(cloud, 0, headEnd, stem.headXf)`. A bent stem then
+  carries a tilted head, not an upright head on a crooked stalk.
+- Attach leaves and thorns at `stem.curve(t)` and turn them with
+  `pivotXf(stem.frame(t), at)` (compose with `placement` via `composeXf`), so
+  they follow the bend. Pass their `t` values as `nodes` so the stem swells
+  there.
+- Read `wobble` and `nod` from the `stem` option, which `buildFlower` fills
+  from the catalog entry, and keep recipe defaults equal to the catalog
+  values.
+
+In a bouquet:
+
+- Stem from the head down to `-length`, not a fixed −3.
+- Pass `bendUntil` = where `bindAt` falls on the stem, so the stem bends only
+  above the binding. Scale wobble with `stemWobble(base, bendLength,
+  wobbleScale)`.
+- Drop leaves that would sit below `bindAt`. Draw their random numbers
+  anyway, so the rest of the flower doesn't change.
+- `npm test` checks this for every catalog flower in `build.test.js`:
+  stems pass through the binding, no leaves below it, and stems are cut
+  level.
+
 Shape tips:
+
+- Flat-faced flowers (daisy, sunflower) use tilts near 80–90° for their ray
+  petals, plus a centre surface tagged `PART.center`. The sunflower samples
+  its disc ring by ring with `pushPoint`, so that each seed can get its own
+  palette entry; a single `surface` call gives every point the same tag.
+- Prefer mid-tone colours for dark parts. A near-black brown shades to black
+  on the dark backdrop, and the sunflower's disc vanished until it was
+  lightened.
 
 - Negative `curl` bends a petal toward the axis. With `curlPower: 2` that
   gives bowls; with 3 it gives tips that tuck in.
@@ -63,12 +105,21 @@ Shape tips:
   `scientificName`, `meaning`, `accent`, `recipe`, `role` (focal, secondary
   or filler), and `colors[]` with `{ id, hex, meaning }`. Pick meanings from
   `docs/guides/bouquet-research.md`.
+- Give it `stem: { wobble, nod }`: wobble is the first bend's amplitude in
+  world units on a 3-unit stem, and nod is the extra head lean in degrees.
+  For reference: rose `0.11, 8`, tulip `0.2, 18`, daisy `0.13, 10` and
+  sunflower `0.05, 20`. Pick by how stiff the real stem is, and keep the nod
+  modest: in a bouquet the head nods away from its slot, and a strong nod
+  hides the flower's face (see "Natural variation" in
+  `docs/architecture/ascii-bouquet.md`).
 
 ## 3. Look at it
 
 - `cd web && npm run dev`, then open `http://localhost:4173/?flower=<id>`.
   Orbit all the way around and at steep pitch.
 - Hovering shows the part under the pointer.
+- Press "vary" (or `?obj=`) to step through variants: stem bends, openness
+  and petals should all change, and each variant should still look natural.
 - Try `?ramp=soft`, the detail × slider and the "glyphs" toggle. Zoom into
   the bloom: detail rises with zoom, and the surface should stay solid.
 - `?yaw=&pitch=&dist=&still=1` pins the camera for repeatable screenshots;

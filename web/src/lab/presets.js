@@ -1,0 +1,63 @@
+// Sample bouquets for the lab, the bench and the bouquet snapshot tests.
+// Each must pass validateBouquet.
+
+export const PRESETS = [
+  {
+    id: 'classic',
+    name: 'Classic red',
+    bouquet: {
+      seed: 48213,
+      shape: 'round',
+      stems: [{ flower: 'rose', color: 'red', count: 7 }],
+      filler: [{ id: 'babys-breath', count: 6 }],
+      greenery: [{ id: 'eucalyptus', count: 5 }],
+      wrap: { id: 'kraft' },
+      ribbon: { id: 'satin', style: 'bow' },
+    },
+  },
+  {
+    id: 'spring',
+    name: 'Spring posy',
+    bouquet: {
+      seed: 1207,
+      shape: 'posy',
+      stems: [{ flower: 'tulip', color: 'yellow', count: 5 }, { flower: 'tulip', color: 'purple', count: 4 }],
+      greenery: [{ id: 'fern', count: 4 }],
+      wrap: { id: 'tissue' },
+      ribbon: { id: 'twine', style: 'bow' },
+    },
+  },
+  {
+    id: 'sunny',
+    name: 'Sunny posy',
+    bouquet: {
+      seed: 7331,
+      shape: 'posy',
+      stems: [{ flower: 'sunflower', color: 'golden', count: 3 }, { flower: 'daisy', color: 'white', count: 7 }],
+      filler: [{ id: 'babys-breath', count: 3 }],
+      greenery: [{ id: 'fern', count: 4 }],
+      wrap: { id: 'tissue' },
+      ribbon: { id: 'twine', style: 'bow' },
+    },
+  },
+  {
+    id: 'mixed',
+    name: 'Mixed (30 stems)',
+    bouquet: {
+      seed: 90210,
+      shape: 'round',
+      stems: [
+        { flower: 'sunflower', color: 'golden', count: 2 },
+        { flower: 'rose', color: 'pink', count: 3 },
+        { flower: 'rose', color: 'white', count: 3 },
+        { flower: 'tulip', color: 'red', count: 8 },
+        { flower: 'tulip', color: 'yellow', count: 6 },
+        { flower: 'daisy', color: 'white', count: 8 },
+      ],
+      filler: [{ id: 'babys-breath', count: 10 }],
+      greenery: [{ id: 'eucalyptus', count: 7 }, { id: 'fern', count: 7 }],
+      wrap: { id: 'kraft' },
+      ribbon: { id: 'satin', style: 'tails' },
+    },
+  },
+];

@@ -1,6 +1,6 @@
 // Point clouds: parametric surfaces and tubes sampled into points with
 // normals. Stored struct-of-arrays so the rasteriser can stream them.
-import { cross, mat3Apply, normalize, sub } from './math.js';
+import { cross, mat3Apply, mat3Mul, normalize, sub } from './math.js';
 
 /**
  * @typedef {object} Cloud
@@ -138,22 +138,59 @@ export function sphere(cloud, center, radius, steps, tag, xf = null) {
   }, steps, steps * 2, tag, xf);
 }
 
+/** outer ∘ inner: applies `inner`, then `outer`. @returns {Xf} */
+export function composeXf(outer, inner) {
+  const m = mat3Mul(outer.m, inner.m);
+  const t = mat3Apply(outer.m, inner.t);
+  return { m, t: [t[0] + outer.t[0], t[1] + outer.t[1], t[2] + outer.t[2]] };
+}
+
+/** Rotation `m` about the point `pivot`. @returns {Xf} */
+export function pivotXf(m, pivot) {
+  const q = mat3Apply(m, pivot);
+  return { m, t: [pivot[0] - q[0], pivot[1] - q[1], pivot[2] - q[2]] };
+}
+
+/**
+ * Transforms points [from, to) in place; `xf.m` must be a rotation so
+ * normals stay unit length. Used to tilt a finished bloom onto its stem.
+ * @param {Cloud} cloud @param {Xf} xf
+ */
+export function transformRange(cloud, from, to, xf) {
+  for (let i = from; i < to; i++) {
+    const p = mat3Apply(xf.m, [cloud.pos[i * 3], cloud.pos[i * 3 + 1], cloud.pos[i * 3 + 2]]);
+    const n = mat3Apply(xf.m, [cloud.nrm[i * 3], cloud.nrm[i * 3 + 1], cloud.nrm[i * 3 + 2]]);
+    for (let a = 0; a < 3; a++) {
+      cloud.pos[i * 3 + a] = p[a] + xf.t[a];
+      cloud.nrm[i * 3 + a] = n[a];
+    }
+  }
+}
+
 /**
  * Copies `src` into `dst`, transformed. Used to place flowers in a bouquet.
+ * Points that land below `clipBelowY` (world y, after `xf`) are dropped:
+ * that is where a bouquet's stems are cut.
  * @param {Cloud} dst @param {Cloud} src
- * @param {{ xf?: Xf, palOffset?: number, obj?: number }} [opts]
+ * @param {{ xf?: Xf, palOffset?: number, obj?: number, clipBelowY?: number }} [opts]
  */
 export function appendCloud(dst, src, opts = {}) {
-  const { xf = null, palOffset = 0, obj } = opts;
+  const { xf = null, palOffset = 0, obj, clipBelowY = -Infinity } = opts;
   reserve(dst, src.n);
   for (let i = 0; i < src.n; i++) {
-    const p = [src.pos[i * 3], src.pos[i * 3 + 1], src.pos[i * 3 + 2]];
-    const n = [src.nrm[i * 3], src.nrm[i * 3 + 1], src.nrm[i * 3 + 2]];
+    let p = [src.pos[i * 3], src.pos[i * 3 + 1], src.pos[i * 3 + 2]];
+    let n = [src.nrm[i * 3], src.nrm[i * 3 + 1], src.nrm[i * 3 + 2]];
+    if (xf) {
+      const q = mat3Apply(xf.m, p);
+      p = [q[0] + xf.t[0], q[1] + xf.t[1], q[2] + xf.t[2]];
+      if (p[1] < clipBelowY) continue;
+      n = mat3Apply(xf.m, n);
+    } else if (p[1] < clipBelowY) continue;
     pushPoint(dst, p, n, {
       pal: src.pal[i] + palOffset,
       part: src.part[i],
       obj: obj ?? src.obj[i],
-    }, xf);
+    });
   }
   return dst;
 }

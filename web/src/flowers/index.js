@@ -3,13 +3,15 @@ import { computeBounds, createCloud } from '../engine/sample.js';
 import { hexToRgb } from '../engine/raster.js';
 import { buildRose, rosePalette } from './rose.js';
 import { buildTulip, tulipPalette } from './tulip.js';
+import { buildDaisy, daisyPalette } from './daisy.js';
+import { buildSunflower, sunflowerPalette } from './sunflower.js';
 import { PART } from './parts.js';
 
 export { PART, PART_NAMES } from './parts.js';
 
 /**
  * @typedef {object} Recipe
- * @property {(cloud: import('../engine/sample.js').Cloud, o: { detail?: number, obj?: number }) => void} build
+ * @property {(cloud: import('../engine/sample.js').Cloud, o: { detail?: number, obj?: number, stem?: StemParams }) => void} build
  * @property {(petalRgb: number[]) => Array<number[] | null>} palette
  */
 
@@ -17,6 +19,8 @@ export { PART, PART_NAMES } from './parts.js';
 export const RECIPES = {
   rose: { build: buildRose, palette: rosePalette },
   tulip: { build: buildTulip, palette: tulipPalette },
+  daisy: { build: buildDaisy, palette: daisyPalette },
+  sunflower: { build: buildSunflower, palette: sunflowerPalette },
 };
 
 /**
@@ -25,13 +29,16 @@ export const RECIPES = {
  * @property {string} name
  * @property {string} recipe
  * @property {{ id: string, hex: string, meaning?: string }[]} colors
+ * @property {StemParams} [stem]
  */
+
+/** @typedef {{ wobble?: number, nod?: number }} StemParams  wobble in world units, nod in degrees */
 
 const geometryCache = new Map();
 
 /**
  * Builds one flower: `bounds` covers every point, `focus` is a tighter box
- * around the bloom for framing. Geometry is cached per recipe, detail and obj; the
+ * around the bloom for framing. Geometry is cached per flower, detail and obj; the
  * returned cloud is shared, so callers must not mutate it.
  * @param {CatalogFlower} entry
  * @param {string} [colorId] defaults to the entry's first colour
@@ -41,11 +48,11 @@ export function buildFlower(entry, colorId, { detail = 1, obj = 0 } = {}) {
   if (!recipe) throw new Error(`unknown recipe "${entry.recipe}" for flower "${entry.id}"`);
   const color = entry.colors.find((c) => c.id === colorId) ?? entry.colors[0];
 
-  const cacheKey = `${entry.recipe}|${detail}|${obj}`;
+  const cacheKey = `${entry.id}|${detail}|${obj}`;
   let geo = geometryCache.get(cacheKey);
   if (!geo) {
     const cloud = createCloud();
-    recipe.build(cloud, { detail, obj });
+    recipe.build(cloud, { detail, obj, stem: entry.stem });
     const bloom = computeBounds(cloud, (p) => p === PART.petal || p === PART.center);
     geo = { cloud, bounds: computeBounds(cloud), focus: focusOn(bloom) };
     geometryCache.set(cacheKey, geo);

@@ -1,7 +1,15 @@
-// Engine lab: one flower, orbitable, with knobs for colour, ramp, glyphs and
-// detail. URL: ?flower=&color=&ramp=soft&yaw=&pitch=&dist=&still=1&detail=
-// and ?fx=-rim,-cavity,-glyphs,-cool to switch effects off for comparison.
+// Engine lab: one flower or a preset bouquet, orbitable, with knobs for
+// colour, ramp, glyphs and detail. URL: ?flower=&color=&obj=&ramp=soft
+// &yaw=&pitch=&dist=&still=1&detail=, ?mode=bouquet&preset=&seed=&shape=
+// &wrap=&ribbon=&style= for a bouquet (the last four override the preset),
+// ?json=1 to open the JSON panel, and ?fx=-rim,-cavity,-glyphs,-cool to
+// switch effects off. The URL follows the controls, so a reload or a shared
+// link shows the same thing.
 import catalog from '../catalog/flowers.json';
+import extrasCatalog from '../catalog/extras.json';
+import { buildBouquet } from '../bouquet/build.js';
+import { formatErrors, SHAPES, validateBouquet } from '../bouquet/schema.js';
+import { PRESETS } from './presets.js';
 import { createCamera } from '../engine/math.js';
 import { RAMPS } from '../engine/raster.js';
 import { buildFlower, PART_NAMES } from '../flowers/index.js';
@@ -17,6 +25,8 @@ const detailInput = /** @type {HTMLInputElement} */ ($('detail'));
 const statusEl = $('status');
 const statsEl = $('stats');
 const copyButton = $('copy');
+const bouquetControls = $('bouquet-controls');
+const jsonPanel = $('json');
 
 const params = new URLSearchParams(location.search);
 const num = (k, d) => (params.has(k) ? Number(params.get(k)) : d);
@@ -26,7 +36,25 @@ const state = {
   ramp: params.get('ramp') === 'soft' ? 'soft' : 'classic',
   bias: num('detail', 1),
   level: 1,
+  obj: num('obj', 1),
+  mode: params.get('mode') === 'bouquet' ? 'bouquet' : 'flower',
+  preset: PRESETS.find((p) => p.id === params.get('preset')) ?? PRESETS[0],
+  seed: params.has('seed') ? num('seed', 0) : null,
+  // Overrides on top of the preset; null keeps the preset's choice.
+  shape: params.get('shape'),
+  wrap: params.get('wrap'),
+  ribbon: params.get('ribbon'),
+  style: params.get('style'),
+  /** @type {ReturnType<typeof validateBouquet> | null} */
+  result: null,
+  /** @type {object | null} */
+  input: null,
+  /** @type {import('../bouquet/build.js').BouquetObject[]} */
+  objects: [],
+  note: '',
+  showJson: params.get('json') === '1',
 };
+const catalogs = { flowers: catalog.flowers, extras: extrasCatalog.extras };
 detailInput.value = String(state.bias);
 
 // Effects switched off via ?fx=-rim,-cavity,…
@@ -39,11 +67,49 @@ const renderOptions = {
 };
 state.glyphs = !off.has('glyphs');
 
-/** Rebuilds the current flower at a detail level (the view calls this on zoom). */
-const sceneAt = (level) => buildFlower(state.flower, state.colorId, { detail: level });
+/** Rebuilds the current scene at a detail level (the view calls this on zoom). */
+const sceneAt = (level) => (state.mode === 'bouquet'
+  ? bouquetAt(level)
+  : buildFlower(state.flower, state.colorId, { detail: level, obj: state.obj }));
+
+/** The preset with the seed and the lab's overrides applied: what gets validated. */
+function bouquetInput() {
+  const p = state.preset.bouquet;
+  const ribbonId = state.ribbon ?? p.ribbon?.id;
+  return {
+    ...p,
+    ...(state.seed !== null && { seed: state.seed }),
+    ...(state.shape && { shape: state.shape }),
+    ...(state.wrap && { wrap: { id: state.wrap } }),
+    ...((state.ribbon || state.style) && {
+      ribbon: ribbonId === 'none' ? { id: 'none' } : { id: ribbonId, style: state.style ?? p.ribbon?.style ?? 'bow' },
+    }),
+  };
+}
+
+function bouquetAt(level) {
+  state.input = bouquetInput();
+  state.result = validateBouquet(state.input, catalogs);
+  // An invalid override (say ?shape=cascade) shows its errors in the JSON
+  // panel and draws the plain preset instead.
+  let bouquet = state.result.bouquet;
+  if (!bouquet) {
+    const fallback = validateBouquet({ ...state.preset.bouquet, ...(state.seed !== null && { seed: state.seed }) }, catalogs);
+    if (!fallback.ok) throw new Error(`preset "${state.preset.id}" is invalid:\n${formatErrors(fallback.errors)}`);
+    bouquet = fallback.bouquet;
+  }
+  const scene = buildBouquet(bouquet, catalogs, { detail: level });
+  state.seed = bouquet.seed;
+  state.objects = scene.objects;
+  const stems = bouquet.stems.reduce((s, e) => s + e.count, 0);
+  state.note = `${state.preset.name} · ${bouquet.shape} · ${stems} stems · seed ${state.seed}`
+    + (scene.missing.length ? ` · not drawn yet: ${scene.missing.join(', ')}` : '')
+    + (state.result.ok ? '' : ' · invalid choice, see json');
+  return scene;
+}
 
 const first = sceneAt(state.level);
-state.colorId = first.color.id;
+if (first.color) state.colorId = first.color.id;
 const view = createAsciiView(canvas, {
   ...first,
   camera: createCamera({ yaw: num('yaw', 0.6), pitch: num('pitch', 0.42) }),
@@ -54,9 +120,7 @@ const view = createAsciiView(canvas, {
   detailSource: sceneAt,
   detailBias: state.bias,
   onHover(hit) {
-    statusEl.textContent = hit
-      ? `${state.flower.name.toLowerCase()} · ${PART_NAMES[hit.part]}`
-      : 'drag to orbit · scroll or pinch to zoom';
+    statusEl.textContent = hit ? describe(hit) : 'drag to orbit · scroll or pinch to zoom';
   },
   onStats(s) {
     statsEl.textContent = `${s.cols}×${s.rows} · ${(s.points / 1000).toFixed(1)}k pts · `
@@ -71,26 +135,49 @@ if (params.has('dist')) {
 }
 window.__pyrrose = { view, state };
 
+/** What the pointer is over: a flower's part, or a bouquet's object (a preview of Phase C labels). */
+function describe(hit) {
+  if (state.mode === 'flower') return `${state.flower.name.toLowerCase()} · ${PART_NAMES[hit.part]}`;
+  const o = state.objects.find((x) => x.obj === hit.obj);
+  if (!o) return PART_NAMES[hit.part];
+  const name = o.colorId ? `${o.name} (${o.colorId})` : o.name;
+  return `${name} · ${o.colorMeaning ?? o.meaning ?? o.kind}`;
+}
+
 function refresh({ reset = false } = {}) {
   const next = sceneAt(state.level);
-  state.colorId = next.color.id;
+  if (next.color) state.colorId = next.color.id;
   view.setScene(next, { reset, detail: state.level, source: sceneAt });
   renderControls();
 }
 
 function renderControls() {
+  const flowerMode = state.mode === 'flower';
   flowerButtons.replaceChildren(...catalog.flowers.map((f) => {
     const b = document.createElement('button');
     b.textContent = f.name;
-    b.setAttribute('aria-pressed', String(f.id === state.flower.id));
+    b.setAttribute('aria-pressed', String(flowerMode && f.id === state.flower.id));
     b.onclick = () => {
+      state.mode = 'flower';
       state.flower = f;
       state.colorId = '';
       refresh({ reset: true });
     };
     return b;
+  }), ...PRESETS.map((p) => {
+    const b = document.createElement('button');
+    b.textContent = p.name;
+    b.title = 'Preset bouquet';
+    b.setAttribute('aria-pressed', String(!flowerMode && p.id === state.preset.id));
+    b.onclick = () => {
+      state.mode = 'bouquet';
+      state.preset = p;
+      Object.assign(state, { seed: null, shape: null, wrap: null, ribbon: null, style: null });
+      refresh({ reset: true });
+    };
+    return b;
   }));
-  swatches.replaceChildren(...state.flower.colors.map((c) => {
+  swatches.replaceChildren(...(flowerMode ? state.flower.colors : []).map((c) => {
     const b = document.createElement('button');
     b.className = 'swatch';
     b.style.setProperty('--swatch', c.hex);
@@ -105,7 +192,66 @@ function renderControls() {
   }));
   rampButton.textContent = `ramp: ${state.ramp}`;
   glyphButton.textContent = `glyphs: ${state.glyphs ? 'shape' : 'shade'}`;
-  $('meaning').textContent = `${state.flower.name} — ${state.flower.meaning}`;
+  $('vary').textContent = flowerMode ? `vary #${state.obj}` : 'shuffle';
+  $('meaning').textContent = flowerMode ? `${state.flower.name} — ${state.flower.meaning}` : state.note;
+  bouquetControls.hidden = flowerMode;
+  jsonPanel.hidden = flowerMode || !state.showJson;
+  if (!flowerMode) renderBouquetControls();
+  syncUrl();
+}
+
+/** A row of toggle buttons; `current` is pressed, and picking one calls `pick`. */
+function choices(el, options, current, pick) {
+  el.replaceChildren(...options.map(([value, label]) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.setAttribute('aria-pressed', String(value === current));
+    b.onclick = () => {
+      pick(value);
+      refresh();
+    };
+    return b;
+  }));
+}
+
+function renderBouquetControls() {
+  // Pressed states follow what is drawn: the validated bouquet when valid.
+  const shown = state.result?.bouquet ?? state.input;
+  const of = (kind) => extrasCatalog.extras.filter((e) => e.kind === kind).map((e) => [e.id, e.name.split(' ')[0].toLowerCase()]);
+  choices($('shape'), SHAPES.map((s) => [s, s]), shown.shape, (v) => { state.shape = v; });
+  choices($('wrap'), [...of('wrap'), ['none', 'none']], shown.wrap?.id, (v) => { state.wrap = v; });
+  choices($('ribbon'), [...of('ribbon'), ['none', 'none']], shown.ribbon?.id, (v) => {
+    state.ribbon = v;
+    if (v === 'none') state.style = null; // a bare bouquet has no style to keep
+  });
+  const ribbon = extrasCatalog.extras.find((e) => e.id === shown.ribbon?.id);
+  choices($('ribbon-style'), (ribbon?.styles ?? []).map((s) => [s, s]), shown.ribbon?.style, (v) => { state.style = v; });
+
+  const toggle = $('json-toggle');
+  toggle.setAttribute('aria-expanded', String(state.showJson));
+  toggle.setAttribute('aria-pressed', String(state.showJson));
+  const r = state.result;
+  $('json-status').textContent = r.ok ? '✓ valid bouquet (validateBouquet)' : `✗ invalid; drawing the preset instead\n${formatErrors(r.errors)}`;
+  $('json-status').className = r.ok ? 'ok' : 'bad';
+  $('json-text').textContent = JSON.stringify(r.ok ? r.bouquet : state.input, null, 2);
+}
+
+/** Mirrors the lab's state into the URL without adding history entries. */
+function syncUrl() {
+  const url = new URL(location.href);
+  const q = url.searchParams;
+  for (const k of ['mode', 'flower', 'color', 'obj', 'preset', 'seed', 'shape', 'wrap', 'ribbon', 'style']) q.delete(k);
+  if (state.mode === 'flower') {
+    q.set('flower', state.flower.id);
+    if (state.colorId) q.set('color', state.colorId);
+    if (state.obj !== 1) q.set('obj', String(state.obj));
+  } else {
+    q.set('mode', 'bouquet');
+    q.set('preset', state.preset.id);
+    q.set('seed', String(state.seed));
+    for (const k of ['shape', 'wrap', 'ribbon', 'style']) if (state[k]) q.set(k, state[k]);
+  }
+  if (url.href !== location.href) history.replaceState(null, '', url);
 }
 
 rampButton.onclick = () => {
@@ -118,9 +264,19 @@ glyphButton.onclick = () => {
   view.setRenderOptions(state.glyphs ? { glyphs: true, edges: 0 } : { glyphs: false, edges: 0.55 });
   renderControls();
 };
+$('vary').onclick = () => {
+  // Flower: the next variant. Bouquet: a new seed, so a new arrangement.
+  if (state.mode === 'flower') state.obj += 1;
+  else state.seed = (state.seed + 0x9e3779b9) >>> 0;
+  refresh();
+};
 detailInput.oninput = () => {
   state.bias = Number(detailInput.value);
   view.setDetailBias(state.bias);
+};
+$('json-toggle').onclick = () => {
+  state.showJson = !state.showJson;
+  renderControls();
 };
 copyButton.onclick = async () => {
   await navigator.clipboard.writeText(view.toText());

@@ -9,6 +9,8 @@
       "accent": "#c2185b",
       "recipe": "rose",
       "role": "focal",
+      "headRadius": 0.5,
+      "stem": { "wobble": 0.11, "nod": 8 },
       "colors": [
         { "id": "red", "hex": "#e0344f", "meaning": "Romantic love" },
         { "id": "white", "hex": "#f4efe6", "meaning": "Innocence" },
@@ -24,10 +26,42 @@
       "accent": "#ff5252",
       "recipe": "tulip",
       "role": "secondary",
+      "headRadius": 0.34,
+      "stem": { "wobble": 0.2, "nod": 18 },
       "colors": [
         { "id": "red", "hex": "#ff5252", "meaning": "Declaration of love" },
         { "id": "yellow", "hex": "#ffd54f", "meaning": "Cheerful thoughts" },
         { "id": "purple", "hex": "#9f7fe0", "meaning": "Royalty" }
+      ]
+    },
+    {
+      "id": "daisy",
+      "name": "Daisy",
+      "scientificName": "Leucanthemum vulgare",
+      "meaning": "Innocence",
+      "accent": "#f4f1ea",
+      "recipe": "daisy",
+      "role": "secondary",
+      "headRadius": 0.36,
+      "stem": { "wobble": 0.13, "nod": 10 },
+      "colors": [
+        { "id": "white", "hex": "#f4f1ea", "meaning": "Innocence" },
+        { "id": "pink", "hex": "#f2b8c8" }
+      ]
+    },
+    {
+      "id": "sunflower",
+      "name": "Sunflower",
+      "scientificName": "Helianthus annuus",
+      "meaning": "Adoration",
+      "accent": "#f4b400",
+      "recipe": "sunflower",
+      "role": "focal",
+      "headRadius": 0.55,
+      "stem": { "wobble": 0.05, "nod": 20 },
+      "colors": [
+        { "id": "golden", "hex": "#f4b400" },
+        { "id": "lemon", "hex": "#f5dc4a" }
       ]
     }
   ]

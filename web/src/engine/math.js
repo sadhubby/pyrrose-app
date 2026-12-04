@@ -53,6 +53,21 @@ export function rotZ(a) {
 
 export const IDENTITY = Object.freeze([1, 0, 0, 0, 1, 0, 0, 0, 1]);
 
+/**
+ * Shortest rotation that turns +y onto the unit vector `u` (Rodrigues).
+ * `u` must not point straight down.
+ */
+export function alignY(u) {
+  const [x, y, z] = u;
+  const k = 1 / (1 + y);
+  // axis·sinθ = y × u = [z, 0, −x]; R = I + [a]× + [a]×² / (1 + cosθ)
+  return [
+    1 - x * x * k, x, -x * z * k,
+    -x, y, -z,
+    -x * z * k, z, 1 - z * z * k,
+  ];
+}
+
 export function mat3Mul(a, b) {
   const o = new Array(9);
   for (let r = 0; r < 3; r++) {

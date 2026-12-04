@@ -17,13 +17,25 @@
       <div class="group">
         <button id="ramp" type="button"></button>
         <button id="glyphs" type="button"></button>
+        <button id="vary" type="button" title="Another flower of the same kind: stem bends, openness and petals change"></button>
         <label class="detail">detail ×
           <input id="detail" type="range" min="0.5" max="1.5" step="0.25" value="1" />
         </label>
         <button id="copy" type="button">copy as text</button>
       </div>
+      <div id="bouquet-controls" class="group row" hidden>
+        <span class="dim">shape</span><span id="shape" class="group"></span>
+        <span class="dim">wrap</span><span id="wrap" class="group"></span>
+        <span class="dim">ribbon</span><span id="ribbon" class="group"></span>
+        <span id="ribbon-style" class="group"></span>
+        <button id="json-toggle" type="button" aria-controls="json" aria-expanded="false">json</button>
+      </div>
     </header>
     <canvas id="ascii" aria-label="ASCII rendering of a flower; drag to rotate"></canvas>
+    <aside id="json" class="json" hidden aria-label="Bouquet JSON and validation">
+      <p id="json-status"></p>
+      <pre id="json-text"></pre>
+    </aside>
     <footer class="bar foot">
       <span id="meaning"></span>
       <span id="status" class="dim">drag to orbit · scroll or pinch to zoom</span>
