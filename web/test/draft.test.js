@@ -80,6 +80,33 @@ describe('draft store', () => {
     expect(createDraftStore({ storage, catalogs }).get()).toEqual({ step: 0, visited: 0, bouquet: starterLike() });
   });
 
+  it('keeps a draft whose flowers were all removed', () => {
+    const storage = memoryStorage();
+    const store = createDraftStore({ storage, catalogs });
+    store.update((d) => { d.step = 4; d.visited = 4; d.bouquet.note = { to: 'Alex', message: 'hi' }; });
+    store.update((d) => { d.step = 1; d.bouquet.stems = []; });
+    store.flush();
+    const again = createDraftStore({ storage, catalogs }).get();
+    expect(again.bouquet.stems).toEqual([]);
+    expect(again.bouquet.note).toEqual({ to: 'Alex', message: 'hi' });
+    expect(again.bouquet.seed).toBe(store.get().bouquet.seed);
+    expect([again.step, again.visited]).toEqual([1, 4]);
+  });
+
+  it('opens a flowerless draft on the flowers step', () => {
+    const storage = memoryStorage();
+    const bouquet = { ...validateBouquet(STARTER, catalogs).bouquet, stems: [] };
+    storage.setItem(DRAFT_KEY, JSON.stringify({ step: 5, visited: 5, bouquet }));
+    expect(createDraftStore({ storage, catalogs }).get().step).toBe(1);
+  });
+
+  it('still replaces a draft that is invalid in other ways', () => {
+    const storage = memoryStorage();
+    const bouquet = { ...validateBouquet(STARTER, catalogs).bouquet, stems: [], shape: 'pyramid' };
+    storage.setItem(DRAFT_KEY, JSON.stringify({ step: 1, visited: 1, bouquet }));
+    expect(createDraftStore({ storage, catalogs }).get()).toEqual({ step: 0, visited: 0, bouquet: starterLike() });
+  });
+
   it('works when storage throws', () => {
     const store = createDraftStore({ storage: throwing, catalogs });
     const seen = [];

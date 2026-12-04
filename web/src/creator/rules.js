@@ -104,18 +104,17 @@ export function cascadeHint(b) {
 }
 
 const capitalise = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const lowerFirst = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 const extraOf = (id, catalogs) => catalogs.extras.find((e) => e.id === id);
 
-/** "Red rose · romantic love": the colour's meaning when it has one, else the flower's. */
+/** "Romantic love": the colour's meaning when it has one, else the flower's. The row's title names the flower. */
 export function meaningLine(entry, catalogs) {
   if (entry.flower) {
     const f = flowerOf(entry.flower, catalogs);
     const colour = f.colors.find((c) => c.id === entry.color);
-    return `${capitalise(entry.color)} ${f.name.toLowerCase()} · ${lowerFirst(colour?.meaning ?? f.meaning)}`;
+    return capitalise(colour?.meaning ?? f.meaning);
   }
   const x = extraOf(entry.id, catalogs);
-  return `${x.name} · ${lowerFirst(x.meaning ?? '')}`;
+  return capitalise(x.meaning ?? '');
 }
 
 /** Flower names as counted: roses, daisies; ranunculus and lavender don't change. */

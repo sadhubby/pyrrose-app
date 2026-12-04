@@ -9,6 +9,7 @@ import { validateBouquet } from '../bouquet/schema.js';
 export const DRAFT_KEY = 'pyrrose:draft:v1';
 /** Steps are 0..LAST_STEP: shape, flowers, greenery, finishing, note, send. */
 const LAST_STEP = 5;
+const FLOWERS_STEP = 1;
 
 /** What a new draft starts from, so the preview has something to show on step 1. */
 export const STARTER = deepFreeze({
@@ -22,7 +23,8 @@ export const STARTER = deepFreeze({
 
 /**
  * @typedef {{ step: number, visited: number, bouquet: object }} Draft
- *   bouquet is a validated v2 bouquet; visited is the furthest step reached
+ *   bouquet is a validated v2 bouquet, or one whose only fault is having no
+ *   flowers yet; visited is the furthest step reached
  */
 
 function deepFreeze(o) {
@@ -44,7 +46,16 @@ function readDraft(raw, catalogs) {
   const stepOk = (n) => Number.isInteger(n) && n >= 0 && n <= LAST_STEP;
   if (!stepOk(d.step) || !stepOk(d.visited) || d.step > d.visited) return null;
   const r = validateBouquet(d.bouquet, catalogs);
-  return r.ok ? { step: d.step, visited: d.visited, bouquet: r.bouquet } : null;
+  if (r.ok) return { step: d.step, visited: d.visited, bouquet: r.bouquet };
+  // Every flower removed, to choose others: keep the rest (the note, the
+  // seed) and open on the flowers step, which asks for one.
+  if (Array.isArray(d.bouquet?.stems) && d.bouquet.stems.length === 0) {
+    const withFlower = validateBouquet({ ...d.bouquet, stems: STARTER.stems }, catalogs);
+    if (withFlower.ok) {
+      return { step: Math.min(d.step, FLOWERS_STEP), visited: d.visited, bouquet: { ...withFlower.bouquet, stems: [] } };
+    }
+  }
+  return null;
 }
 
 /** A new draft: the starter bouquet with a fresh random seed. */

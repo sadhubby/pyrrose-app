@@ -9,6 +9,19 @@ import { validateBouquet } from '../bouquet/schema.js';
 export const LINK_VERSION = '1';
 /** Far above any real bouquet (about 420 characters with a full note); stops abuse. */
 const MAX_FRAGMENT = 8192;
+/** Said where links can't be made or opened (Safari before 16.4, Firefox before 113). */
+export const OLD_BROWSER = "This browser can't make or open bouquet links. Update it, or try another browser.";
+
+/** Whether this browser has the deflate-raw streams links are made with. */
+export function linksSupported() {
+  try {
+    new CompressionStream('deflate-raw');
+    new DecompressionStream('deflate-raw');
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 async function pipe(bytes, stream) {
   return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
@@ -56,6 +69,7 @@ export async function decodeBouquet(fragment, catalogs) {
   if (dot < 0 || text.slice(0, dot) !== LINK_VERSION) {
     return { ok: false, reason: 'The link was made by a different version of Pyrrose.' };
   }
+  if (!linksSupported()) return { ok: false, reason: OLD_BROWSER };
   let json;
   try {
     const bytes = await pipe(fromBase64Url(text.slice(dot + 1)), new DecompressionStream('deflate-raw'));

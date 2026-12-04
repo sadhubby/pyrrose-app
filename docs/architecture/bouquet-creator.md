@@ -273,7 +273,12 @@ differs from the design above, this section wins.
   link; never regenerate it. A change that breaks it breaks links already
   sent: give the new format a new version prefix and keep decoding `1.`.
 - **Draft key `pyrrose:draft:v1`:** a stored draft this build can't validate
-  is replaced by a new starter draft, silently.
+  is replaced by a new starter draft, silently. The one exception: a draft
+  whose only fault is having no flowers (all removed, to choose others) is
+  kept, note and seed included, and opens on the flowers step.
+- **Old browsers:** links need deflate-raw streams (Safari 16.4+, Firefox
+  113+, Chrome 103+). Without them, the send step and `b/` both say to
+  update the browser instead of making or calling the link broken.
 
 ### Still open
 

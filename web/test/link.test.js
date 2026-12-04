@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import flowerCatalog from '../src/catalog/flowers.json';
 import extrasCatalog from '../src/catalog/extras.json';
 import { buildBouquet } from '../src/bouquet/build.js';
@@ -6,7 +6,7 @@ import { validateBouquet } from '../src/bouquet/schema.js';
 import { createCamera } from '../src/engine/math.js';
 import { createGrid, RAMPS, render } from '../src/engine/raster.js';
 import { toText } from '../src/engine/export.js';
-import { decodeBouquet, encodeBouquet, LINK_VERSION, packText } from '../src/share/link.js';
+import { decodeBouquet, encodeBouquet, LINK_VERSION, linksSupported, OLD_BROWSER, packText } from '../src/share/link.js';
 import { PRESETS } from '../src/lab/presets.js';
 
 const catalogs = { flowers: flowerCatalog.flowers, extras: extrasCatalog.extras };
@@ -85,5 +85,30 @@ describe('share link', () => {
 
   it('is short', async () => {
     expect((await encodeBouquet(mixed)).length).toBeLessThan(600);
+  });
+});
+
+describe('browsers without deflate-raw streams', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('are detected', () => {
+    expect(linksSupported()).toBe(true);
+    vi.stubGlobal('CompressionStream', undefined);
+    vi.stubGlobal('DecompressionStream', undefined);
+    expect(linksSupported()).toBe(false);
+  });
+
+  it('are detected when the stream refuses deflate-raw', () => {
+    const refuses = class { constructor() { throw new TypeError('Unsupported compression format'); } };
+    vi.stubGlobal('CompressionStream', refuses);
+    vi.stubGlobal('DecompressionStream', refuses);
+    expect(linksSupported()).toBe(false);
+  });
+
+  it('get "update your browser", not "the link is broken"', async () => {
+    const good = await encodeBouquet(mixed);
+    vi.stubGlobal('DecompressionStream', undefined);
+    expect(await decodeBouquet(good, catalogs)).toEqual({ ok: false, reason: OLD_BROWSER });
+    expect(OLD_BROWSER).toMatch(/browser/);
   });
 });

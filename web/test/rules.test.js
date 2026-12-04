@@ -98,9 +98,10 @@ describe('cascade keeps its vines', () => {
 
 describe('words', () => {
   it('gives a meaning line, colour meaning first', () => {
-    expect(meaningLine({ flower: 'rose', color: 'red', count: 1 }, catalogs)).toBe('Red rose · romantic love');
-    expect(meaningLine({ flower: 'peony', color: 'blush', count: 1 }, catalogs)).toBe('Blush peony · bashfulness');
-    expect(meaningLine({ id: 'eucalyptus', count: 1 }, catalogs)).toBe('Eucalyptus · protection');
+    // The row's title already names it, so the line is the meaning alone.
+    expect(meaningLine({ flower: 'rose', color: 'red', count: 1 }, catalogs)).toBe('Romantic love');
+    expect(meaningLine({ flower: 'peony', color: 'blush', count: 1 }, catalogs)).toBe('Bashfulness');
+    expect(meaningLine({ id: 'eucalyptus', count: 1 }, catalogs)).toBe('Protection');
   });
 
   it('describes the starter bouquet', () => {

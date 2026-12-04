@@ -1,7 +1,7 @@
 // Step 6: send. The bouquet is packed into a link to /b/; copy it, share it,
 // or open it. Email comes with the backend (Phase E).
 import { validateBouquet } from '../../bouquet/schema.js';
-import { encodeBouquet } from '../../share/link.js';
+import { encodeBouquet, linksSupported, OLD_BROWSER } from '../../share/link.js';
 import { describeBouquet } from '../rules.js';
 
 export default {
@@ -19,6 +19,13 @@ export default {
     }
     const bouquet = r.bouquet;
     summary.textContent = describeBouquet(bouquet, ctx.catalogs);
+    if (!linksSupported()) {
+      const problem = document.createElement('p');
+      problem.className = 'hint';
+      problem.textContent = OLD_BROWSER;
+      body.append(summary, problem);
+      return;
+    }
     const to = bouquet.note?.to ? `For ${bouquet.note.to}. ` : '';
 
     const field = document.createElement('input');
@@ -81,6 +88,10 @@ export default {
       open.href = url;
       copy.disabled = false;
       if (share) share.disabled = false;
+    }).catch(() => {
+      if (!alive) return;
+      field.value = '';
+      ctx.announce("The link couldn't be made. Try again, or try another browser.");
     });
     return () => { alive = false; };
   },
