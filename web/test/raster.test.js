@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest';
+import { createCamera, frameDistance } from '../src/engine/math.js';
+import { createCloud, sphere, surface } from '../src/engine/sample.js';
+import {
+  RAMPS, buildPaletteCss, createGrid, hexToRgb, hitTest, rampChar, render, SHADES,
+} from '../src/engine/raster.js';
+import { steps } from '../src/flowers/parts.js';
+
+/** Square plane facing +z (toward a camera at yaw 0), centred at (0, 0, z). */
+function plane(cloud, size, z, tag, facing = 1) {
+  surface(cloud, (u, v) => {
+    // Swap the lattice order to flip the computed normal for facing = -1.
+    const [a, b] = facing > 0 ? [v, u] : [u, v];
+    return [(a - 0.5) * size, (b - 0.5) * size, z];
+  }, 80, 80, tag);
+}
+
+describe('render', () => {
+  it('draws the nearer surface where two overlap (z-buffer) and tags it', () => {
+    const cloud = createCloud();
+    plane(cloud, 2, -1, { pal: 2, part: 2, obj: 2 }); // far, larger
+    plane(cloud, 1, 0, { pal: 1, part: 1, obj: 1 });  // near, smaller
+    const grid = createGrid(80, 40);
+    render(cloud, createCamera({ distance: 5 }), grid);
+
+    expect(hitTest(grid, 40, 20)).toEqual({ obj: 1, part: 1, pal: 1 });
+    // Far plane shows around the near one (it spans rows ~11–29, the near one ~15–25).
+    expect(hitTest(grid, 40, 12)?.obj).toBe(2);
+    // Nothing outside both.
+    expect(hitTest(grid, 1, 1)).toBeNull();
+    expect(hitTest(grid, -1, 5)).toBeNull();
+  });
+
+  it('lights a sheet whichever face points at the eye (two-sided)', () => {
+    const lit = (facing) => {
+      const cloud = createCloud();
+      plane(cloud, 1, 0, { pal: 1, part: 1, obj: 0 }, facing);
+      const grid = createGrid(40, 20);
+      render(cloud, createCamera({ distance: 4 }), grid);
+      return grid.lum[10 * 40 + 20];
+    };
+    expect(lit(1)).toBeGreaterThan(0.5);
+    expect(lit(-1)).toBeCloseTo(lit(1), 5);
+  });
+
+  it('leaves no holes or see-through cells inside a sampled sphere', () => {
+    // Front hemisphere (z ≥ 0, facing the camera at yaw 0) is pal 1, back is pal 2.
+    const cloud = createCloud();
+    const n = steps(Math.PI, 1);
+    sphere(cloud, [0, 0, 0], 1, n, { pal: 1, part: 1, obj: 0 });
+    for (let i = 0; i < cloud.n; i++) if (cloud.pos[i * 3 + 2] < 0) cloud.pal[i] = 2;
+
+    const grid = createGrid(120, 60, 0.5);
+    const cam = createCamera({ fov: 40 * 0.0174533 });
+    cam.distance = frameDistance({ size: [2, 2, 2] }, cam.fov, 1) * 0.92;
+    render(cloud, cam, grid);
+
+    // Every cell well inside the silhouette must show the front hemisphere.
+    let inside = 0;
+    for (let r = 0; r < grid.H; r++) {
+      for (let c = 0; c < grid.W; c++) {
+        const dx = (c + 0.5 - grid.W / 2) * grid.cellAspect;
+        const dy = r + 0.5 - grid.H / 2;
+        if (Math.hypot(dx, dy) > grid.H * 0.38) continue;
+        const hit = hitTest(grid, c, r);
+        expect(hit, `cell ${c},${r}`).not.toBeNull();
+        expect(hit.pal, `cell ${c},${r}`).toBe(1);
+        inside++;
+      }
+    }
+    expect(inside).toBeGreaterThan(1500);
+  });
+
+  it('keys colour as palette × shade', () => {
+    const cloud = createCloud();
+    plane(cloud, 1, 0, { pal: 3, part: 1, obj: 0 });
+    const grid = createGrid(40, 20);
+    render(cloud, createCamera({ distance: 4 }), grid);
+    const i = 10 * 40 + 20;
+    expect(Math.floor(grid.key[i] / SHADES)).toBe(3);
+    expect(grid.key[i] % SHADES).toBe(Math.min(SHADES - 1, Math.floor(grid.lum[i] * SHADES)));
+  });
+});
+
+describe('ramps and palette', () => {
+  it('maps darkest and brightest to the ramp ends', () => {
+    for (const ramp of Object.values(RAMPS)) {
+      expect(rampChar(0, ramp)).toBe(ramp[0]);
+      expect(rampChar(1, ramp)).toBe(ramp[ramp.length - 1]);
+      expect(rampChar(0.999, ramp)).toBe(ramp[ramp.length - 1]);
+    }
+  });
+
+  it('builds one CSS colour per key, brightest at the base colour', () => {
+    const css = buildPaletteCss([null, hexToRgb('#ff8000')]);
+    expect(css).toHaveLength(2 * SHADES);
+    expect(css[SHADES + SHADES - 1]).toBe('rgb(255,128,0)');
+    expect(css[SHADES]).toBe('rgb(64,32,0)');
+  });
+});

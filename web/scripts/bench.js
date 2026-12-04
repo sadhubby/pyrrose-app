@@ -1,0 +1,48 @@
+// Render-time benchmark: a bouquet-sized load (30 roses on a dome) rendered
+// repeatedly into a desktop-sized grid. Run with `npm run bench`.
+import { DEG, createCamera, frameDistance } from '../src/engine/math.js';
+import { appendCloud, computeBounds, createCloud } from '../src/engine/sample.js';
+import { createGrid, render } from '../src/engine/raster.js';
+import { GOLDEN, placement } from '../src/flowers/parts.js';
+import { buildRose } from '../src/flowers/rose.js';
+
+const FRAMES = 200;
+const STEMS = 30;
+
+function bouquet(detail) {
+  const rose = createCloud();
+  buildRose(rose, { detail });
+  const all = createCloud(rose.n * STEMS);
+  for (let i = 0; i < STEMS; i++) {
+    const t = Math.sqrt((i + 0.5) / STEMS);
+    appendCloud(all, rose, {
+      obj: i,
+      xf: placement({ yaw: i * GOLDEN, tilt: t * 50 * DEG, at: [0, 3 - t * 0.6, 0] }),
+    });
+  }
+  return all;
+}
+
+function bench(label, cloud, W, H) {
+  const grid = createGrid(W, H, 0.55);
+  const bounds = computeBounds(cloud);
+  const cam = createCamera({ target: bounds.center, pitch: 0.35 });
+  cam.distance = frameDistance(bounds, cam.fov, (W * 0.55) / H);
+  for (let i = 0; i < 20; i++) render(cloud, cam, grid); // warm-up / JIT
+  const t0 = performance.now();
+  for (let i = 0; i < FRAMES; i++) {
+    cam.yaw = i * 0.03;
+    render(cloud, cam, grid);
+  }
+  const ms = (performance.now() - t0) / FRAMES;
+  console.log(`${label.padEnd(28)} ${String(cloud.n).padStart(7)} pts  ${W}×${H}  ${ms.toFixed(2)} ms/frame`);
+  return ms;
+}
+
+console.log(`node ${process.version}, ${FRAMES} frames each\n`);
+const single = createCloud();
+buildRose(single);
+bench('1 rose, detail 1', single, 140, 46);
+bench('30 roses, detail 1', bouquet(1), 140, 46);
+bench('30 roses, detail 0.6', bouquet(0.6), 140, 46);
+bench('30 roses, detail 0.6 (phone)', bouquet(0.6), 64, 64);
