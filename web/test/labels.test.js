@@ -6,7 +6,9 @@ import { groupObjects } from '../src/bouquet/groups.js';
 import { validateBouquet } from '../src/bouquet/schema.js';
 import { createCamera, frameDistance, makeView, projectToCell } from '../src/engine/math.js';
 import { createGrid, render } from '../src/engine/raster.js';
-import { createLabelState, findTargets } from '../src/engine/labels.js';
+import {
+  createLabelState, DESKTOP_MIN_COLS, DIM, findTargets, GUTTER, LABEL_STYLE, layoutLabels, overlayHit,
+} from '../src/engine/labels.js';
 import { PRESETS } from '../src/lab/presets.js';
 
 const catalogs = { flowers: flowerCatalog.flowers, extras: extrasCatalog.extras };
@@ -28,7 +30,9 @@ function scene(input, { yaw = 0, pitch = 0.3, W = 140, H = 46, zoom = 1 } = {}) 
   const b = bouquetOf(typeof input === 'string' ? presetInput(input) : input);
   const grid = createGrid(W, H, 0.5);
   const camera = createCamera({ target: [...b.bounds.center], yaw, pitch });
-  camera.distance = frameDistance(b.bounds, camera.fov, (W * 0.5) / H) * zoom;
+  // Framed between the gutters on wide grids, as the view does.
+  const cols = W >= DESKTOP_MIN_COLS ? W - 2 * GUTTER : W;
+  camera.distance = frameDistance(b.bounds, camera.fov, (cols * 0.5) / H) * zoom;
   render(b.cloud, camera, grid);
   return { ...b, grid, camera };
 }
@@ -98,5 +102,97 @@ describe('findTargets', () => {
       expect(flickers(sides[k]), `${g.name} side`).toBe(-1);
       expect(flickers(members[k]), `${g.name} member`).toBe(-1);
     });
+  });
+});
+
+const kindOf = (style) => style & 7;
+const cellsOf = (overlay, test) => {
+  const out = [];
+  for (let r = 0; r < overlay.H; r++) {
+    for (let c = 0; c < overlay.W; c++) {
+      const i = r * overlay.W + c;
+      if (overlay.ch[i] && test(overlay, i)) out.push({ c, r, i });
+    }
+  }
+  return out;
+};
+const expectNoOverlap = (overlay, where) => {
+  for (const side of ['left', 'right']) {
+    const boxes = overlay.boxes.filter((b) => b.side === side).sort((a, b) => a.row - b.row);
+    boxes.forEach((b, i) => {
+      expect(b.row, where).toBeGreaterThanOrEqual(0);
+      expect(b.row + 1, where).toBeLessThan(overlay.H);
+      if (i) expect(b.row - boxes[i - 1].row, `${where} ${side}`).toBeGreaterThanOrEqual(3);
+    });
+  }
+};
+
+describe('layoutLabels in gutters', () => {
+  const VIEWS = ['classic', 'garden', 'lily', 'cascade', 'biedermeier', 'mixed'].flatMap((id) => [0, 1, 2, 3, 4, 5].map((yaw) => [id, yaw]));
+
+  it('never overlaps labels', () => {
+    for (const [id, yaw] of VIEWS) {
+      const { grid, camera, groups } = scene(id, { yaw });
+      expectNoOverlap(layoutLabels(grid, camera, groups, createLabelState(groups.length)), `${id} yaw ${yaw}`);
+    }
+  });
+
+  it('keeps label text in the gutters', () => {
+    for (const [id, yaw] of VIEWS) {
+      const { grid, camera, groups } = scene(id, { yaw });
+      const overlay = layoutLabels(grid, camera, groups, createLabelState(groups.length));
+      for (const { c } of cellsOf(overlay, (o, i) => [LABEL_STYLE.name, LABEL_STYLE.meaning].includes(kindOf(o.style[i])))) {
+        expect(c < GUTTER || c >= grid.W - GUTTER, `${id} yaw ${yaw} col ${c}`).toBe(true);
+      }
+    }
+  });
+
+  it('joins each visible label to its target', () => {
+    for (const [id, yaw] of VIEWS) {
+      const { grid, camera, groups } = scene(id, { yaw });
+      const targets = findTargets(grid, camera, groups, createLabelState(groups.length));
+      const overlay = layoutLabels(grid, camera, groups, createLabelState(groups.length));
+      const isLine = (c, r, g) => {
+        const i = r * grid.W + c;
+        return c >= 0 && r >= 0 && c < grid.W && r < grid.H && kindOf(overlay.style[i]) === LABEL_STYLE.line && overlay.group[i] === g;
+      };
+      for (const box of overlay.boxes) {
+        const t = targets[box.group];
+        if (t.hidden || t.col < GUTTER || t.col >= grid.W - GUTTER) continue;
+        const near = [-1, 0, 1].some((dr) => [-1, 0, 1].some((dc) => isLine(t.col + dc, t.row + dr, box.group)));
+        expect(near, `${id} yaw ${yaw} ${groups[box.group].name} at target`).toBe(true);
+        const edge = box.side === 'left' ? GUTTER - 1 : grid.W - GUTTER;
+        expect(isLine(edge, box.row, box.group), `${id} yaw ${yaw} ${groups[box.group].name} at gutter`).toBe(true);
+      }
+    }
+  });
+
+  it('draws hidden labels dim and without a line', () => {
+    const { grid, camera, groups } = scene(HIDDEN_ROSE);
+    const rose = groups.find((g) => g.id === 'rose');
+    for (let i = 0; i < grid.W * grid.H; i++) if (rose.objs.includes(grid.obj[i])) grid.invZ[i] = 0;
+    const overlay = layoutLabels(grid, camera, groups, createLabelState(groups.length));
+    const mine = cellsOf(overlay, (o, i) => o.group[i] === rose.index);
+    expect(mine.length).toBeGreaterThan(0);
+    for (const { i } of mine) {
+      expect(overlay.style[i] & DIM).toBeTruthy();
+      expect(kindOf(overlay.style[i])).not.toBe(LABEL_STYLE.line);
+    }
+  });
+
+  it('moves overflow to the other side and drops what cannot fit', () => {
+    const { grid, camera, groups } = scene('mixed', { H: 20 });
+    const overlay = layoutLabels(grid, camera, groups, createLabelState(groups.length));
+    expectNoOverlap(overlay, 'mixed 140×20');
+    expect(overlay.boxes.length).toBeLessThanOrEqual(2 * Math.floor((20 + 1) / 3));
+  });
+
+  it('finds the group under a label', () => {
+    const { grid, camera, groups } = scene('classic');
+    const overlay = layoutLabels(grid, camera, groups, createLabelState(groups.length));
+    const box = overlay.boxes[0];
+    expect(overlayHit(overlay, box.col, box.row)).toBe(box.group);
+    const empty = cellsOf({ ...overlay, ch: overlay.ch.map((v) => (v ? 0 : 1)) }, () => true)[0];
+    expect(overlayHit(overlay, empty.c, empty.r)).toBe(-1);
   });
 });
