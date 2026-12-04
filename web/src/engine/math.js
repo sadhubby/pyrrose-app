@@ -151,3 +151,21 @@ export function frameDistance(bounds, fov, viewAspect, margin = 1.08) {
   const d = Math.max((sy / 2) / tanV, horizontal / tanH) + horizontal;
   return d * margin;
 }
+
+/**
+ * Inverse of projectToCell: the world point drawn at fractional grid
+ * coordinates (col, row) with depth 1/invZ (as stored in a render grid).
+ * @param {View} view @returns {Vec3}
+ */
+export function unprojectCell(col, row, invZ, view, grid, fov) {
+  const z = 1 / invZ;
+  const s = projScale(grid, fov);
+  const x = ((col - grid.W / 2) / s) * z;
+  const y = ((grid.H / 2 - row) / (s * grid.cellAspect)) * z;
+  const { eye, right, up, forward } = view;
+  return [
+    eye[0] + x * right[0] + y * up[0] + z * forward[0],
+    eye[1] + x * right[1] + y * up[1] + z * forward[1],
+    eye[2] + x * right[2] + y * up[2] + z * forward[2],
+  ];
+}

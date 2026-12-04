@@ -4,6 +4,7 @@ import { createCamera } from '../src/engine/math.js';
 import { createCloud } from '../src/engine/sample.js';
 import { createGrid, RAMPS, render } from '../src/engine/raster.js';
 import { toText } from '../src/engine/export.js';
+import { requiredDetail } from '../src/engine/detail.js';
 import { buildFlower, PART, RECIPES } from '../src/flowers/index.js';
 
 const POINT_BUDGET = 14000; // per flower at detail 1
@@ -65,9 +66,12 @@ describe.each(catalog.flowers)('$name recipe', (entry) => {
     ['front', 0, 0.1],
     ['three-quarter', 0.7, 0.45],
   ])('renders the expected ASCII (%s view)', (_name, yaw, pitch) => {
-    const { cloud, focus } = buildFlower(entry);
     const grid = createGrid(80, 40, 0.5);
+    const { focus } = buildFlower(entry);
     const cam = createCamera({ target: focus.center, yaw, pitch, distance: 3.2 });
+    // Sample at the density the view would pick for this zoom.
+    const detail = requiredDetail({ camera: cam, grid, radius: Math.max(...focus.size) / 2 });
+    const { cloud } = buildFlower(entry, undefined, { detail });
     render(cloud, cam, grid);
     expect(`\n${toText(grid, RAMPS.classic)}\n`).toMatchSnapshot();
   });

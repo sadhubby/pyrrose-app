@@ -1,7 +1,11 @@
-// Rasterises a point cloud into a character grid: z-buffer, id-buffer and
-// luminance per cell. Characters and colours are derived from the grid at
-// draw/export time. No DOM.
-import { makeView, NEAR, normalize, projScale } from './math.js';
+// Rasterises a point cloud into a character grid. Points land in a
+// supersampled sub-grid (ss × ss samples per character cell) with a z-buffer
+// and id-buffer; post passes fill pinholes and darken cavities; then
+// `resolveCells` (glyph.js) turns each block of samples into one character
+// cell. Characters and colours are derived from the grid at draw/export time.
+// No DOM.
+import { makeView, NEAR, normalize } from './math.js';
+import { resolveCells } from './glyph.js';
 
 /** Character ramps, darkest → brightest. */
 export const RAMPS = Object.freeze({
@@ -10,72 +14,99 @@ export const RAMPS = Object.freeze({
 });
 
 /** Shade levels per palette colour; colour key = pal · SHADES + shade. */
-export const SHADES = 8;
+export const SHADES = 16;
 
 /**
  * @typedef {object} Grid
  * @property {number} W columns
  * @property {number} H rows
  * @property {number} cellAspect character width ÷ height
- * @property {Float32Array} invZ 1/depth of the nearest point; 0 = empty cell
- * @property {Float32Array} lum  0..1 brightness of that point
- * @property {Uint8Array} pal    its palette index
+ * @property {number} ss samples per cell along each axis
+ * Cell level (what is drawn; see glyph.js):
+ * @property {Float32Array} invZ 1/depth of the nearest sample; 0 = empty cell
+ * @property {Float32Array} lum  0..1 brightness of the cell's front surface
+ * @property {Uint8Array} pal    palette index of the nearest sample
  * @property {Uint8Array} part   its part id
  * @property {Uint16Array} obj   its object id
  * @property {Uint16Array} key   colour key (pal · SHADES + shade)
- * @property {Int32Array} fillSrc scratch for the hole-fill and edge passes
+ * @property {Uint16Array} glyph char code of a shape character; 0 = use the ramp
+ * Sample level (ss·W × ss·H):
+ * @property {{ W: number, H: number, invZ: Float32Array, lum: Float32Array,
+ *   pal: Uint8Array, part: Uint8Array, obj: Uint16Array, scratch: Int32Array }} sub
  */
 
 /** @returns {Grid} */
-export function createGrid(W, H, cellAspect = 0.5) {
+export function createGrid(W, H, cellAspect = 0.5, { ss = 2 } = {}) {
   const n = W * H;
+  const SW = W * ss, SH = H * ss, sn = SW * SH;
   return {
-    W, H, cellAspect,
+    W, H, cellAspect, ss,
     invZ: new Float32Array(n),
     lum: new Float32Array(n),
     pal: new Uint8Array(n),
     part: new Uint8Array(n),
     obj: new Uint16Array(n),
     key: new Uint16Array(n),
-    fillSrc: new Int32Array(n),
+    glyph: new Uint16Array(n),
+    sub: {
+      W: SW, H: SH,
+      invZ: new Float32Array(sn),
+      lum: new Float32Array(sn),
+      pal: new Uint8Array(sn),
+      part: new Uint8Array(sn),
+      obj: new Uint16Array(sn),
+      scratch: new Int32Array(sn),
+    },
   };
 }
 
 /**
+ * @typedef {object} RenderOptions
+ * @property {number} [ambient]   floor brightness (0.2)
+ * @property {number} [diffuse]   key-light strength (0.8)
+ * @property {number} [wrap]      light wraps this far past the terminator (0.35)
+ * @property {number[]} [light]   direction toward the light, camera space [right, up, forward]
+ * @property {number} [rim]       silhouette rim-light strength (0.22; 0 = off)
+ * @property {number} [cavity]    darkening of samples surrounded by nearer ones (0.45; 0 = off)
+ * @property {boolean} [fillHoles] close sampling pinholes (true)
+ * @property {boolean} [glyphs]   shape characters on partial cells (true)
+ * @property {number} [edgeInk]   darkening of shape characters (0.2)
+ * @property {number} [edges]     legacy whole-cell ink edges (0 = off)
+ */
+
+/**
  * Renders `cloud` seen from `camera` into `grid` (overwriting it).
  *
- * Lighting is camera-relative (a key light behind the viewer's shoulder) so the
- * bouquet reads well from every orbit angle. Shading is two-sided: thin
- * sheets such as petals are lit on whichever face points at the eye.
+ * Lighting is camera-relative (a key light behind the viewer's shoulder) so
+ * the bouquet reads well from every orbit angle. Shading is two-sided: thin
+ * sheets such as petals are lit on whichever face points at the eye. Light
+ * "wraps" past the terminator so cups fade gradually, and a rim term lifts
+ * silhouettes off the dark page.
  *
  * @param {import('./sample.js').Cloud} cloud
  * @param {import('./math.js').Camera} camera
  * @param {Grid} grid
- * Light "wraps" past the terminator (`wrap`), so surfaces turned slightly
- * away from the light fade gradually instead of dropping to ambient.
- *
- * @param {{ ambient?: number, diffuse?: number, wrap?: number, fillHoles?: boolean, edges?: number, light?: number[] }} [opts]
- *   edges: how much to darken cells just behind a nearer surface (0 = off)
- *   light: direction toward the light in camera space [right, up, forward]
+ * @param {RenderOptions} [opts]
  */
 export function render(cloud, camera, grid, opts = {}) {
   const ambient = opts.ambient ?? 0.2;
   const diffuse = opts.diffuse ?? 0.8;
   const wrap = opts.wrap ?? 0.35;
-  const { W, H, invZ, lum, pal, part, obj, key } = grid;
+  const rim = opts.rim ?? 0.22;
+  const sub = grid.sub;
+  const { W, H, invZ, lum, pal, part, obj } = sub;
   invZ.fill(0);
 
   const { m, eye, right, up, forward } = makeView(camera);
-  // Key light from just behind the viewer's left shoulder: brightness mostly
-  // tracks how squarely a surface faces you, which reads best as ASCII, and
-  // the small above-left offset keeps some modelling in cups and folds.
   const [lr, lu, lf] = opts.light ?? [-0.25, 0.3, -0.92];
   const L = normalize([
     lr * right[0] + lu * up[0] + lf * forward[0],
     lr * right[1] + lu * up[1] + lf * forward[1],
     lr * right[2] + lu * up[2] + lf * forward[2],
   ]);
-  const sx = projScale(grid, camera.fov);
+  // Same projection as projectToCell, at sample resolution (cell aspect is
+  // unchanged because both axes are subdivided by ss).
+  const sx = H / (2 * Math.tan(camera.fov / 2) * grid.cellAspect);
   const sy = sx * grid.cellAspect;
   const hw = W / 2, hh = H / 2;
   const [ex, ey, ez] = eye;
@@ -95,10 +126,16 @@ export function render(cloud, camera, grid, opts = {}) {
     if (iz <= invZ[c]) continue;
 
     const nx = nrm[k], ny = nrm[k + 1], nz = nrm[k + 2];
+    const nd = nx * dx + ny * dy + nz * dz;
     let nl = nx * L[0] + ny * L[1] + nz * L[2];
-    if (nx * dx + ny * dy + nz * dz > 0) nl = -nl; // back face: flip toward eye
+    if (nd > 0) nl = -nl; // back face: flip toward eye
     nl = (nl + wrap) / (1 + wrap);
     let l = ambient + diffuse * (nl > 0 ? nl : 0);
+    if (rim > 0) {
+      const facing = Math.abs(nd) / Math.sqrt(dx * dx + dy * dy + dz * dz);
+      const edge = 1 - facing;
+      l += rim * edge * edge * edge;
+    }
     if (l > 1) l = 1;
 
     invZ[c] = iz;
@@ -106,25 +143,102 @@ export function render(cloud, camera, grid, opts = {}) {
     pal[c] = cloud.pal[i];
     part[c] = cloud.part[i];
     obj[c] = cloud.obj[i];
-    key[c] = cloud.pal[i] * SHADES + Math.min(SHADES - 1, Math.floor(l * SHADES));
   }
-  if (opts.fillHoles !== false) fillHoles(grid);
-  const edges = opts.edges ?? 0.55;
+
+  if (opts.fillHoles !== false) fillHoles(sub);
+  const cavityAmount = opts.cavity ?? 0.45;
+  if (cavityAmount > 0) cavity(sub, cavityAmount);
+  resolveCells(grid, { glyphs: opts.glyphs !== false, edgeInk: opts.edgeInk ?? 0.2 });
+  const edges = opts.edges ?? 0;
   if (edges > 0) inkEdges(grid, edges);
+}
+
+/** Shade index (0..SHADES-1) for a brightness. */
+export const shadeOf = (l) => Math.min(SHADES - 1, Math.floor(l * SHADES));
+
+/** A neighbour must be this much nearer (in 1/z) to count as "in front". */
+const HOLE_DEPTH_RATIO = 1.04;
+
+/**
+ * Point sampling leaves pinholes where a near surface's samples straddle a
+ * sample cell; that cell then shows a farther surface (or nothing). A sample
+ * whose two opposite neighbours (left/right or up/down) are both drawn and
+ * both clearly nearer takes the nearer neighbour's values.
+ * @param {Grid['sub']} s
+ */
+export function fillHoles(s) {
+  const { W, H, invZ, scratch } = s;
+  scratch.fill(-1);
+  for (let r = 1; r < H - 1; r++) {
+    for (let c = 1; c < W - 1; c++) {
+      const i = r * W + c;
+      const limit = invZ[i] * HOLE_DEPTH_RATIO;
+      let best = -1;
+      const la = invZ[i - 1], ra = invZ[i + 1];
+      if (la > limit && ra > limit) best = la >= ra ? i - 1 : i + 1;
+      const ua = invZ[i - W], da = invZ[i + W];
+      if (ua > limit && da > limit) {
+        const n = ua >= da ? i - W : i + W;
+        if (best < 0 || invZ[n] > invZ[best]) best = n;
+      }
+      scratch[i] = best;
+    }
+  }
+  for (let i = 0; i < W * H; i++) {
+    const src = scratch[i];
+    if (src < 0) continue;
+    s.invZ[i] = invZ[src];
+    s.lum[i] = s.lum[src];
+    s.pal[i] = s.pal[src];
+    s.part[i] = s.part[src];
+    s.obj[i] = s.obj[src];
+  }
+}
+
+/** How much nearer (in 1/z) a neighbour must be to "overhang" a sample. */
+const CAVITY_DEPTH_RATIO = 1.05;
+const CAVITY_RADIUS = 2; // 5×5 neighbourhood
+const CAVITY_START = 0.35; // fraction of overhanging neighbours before darkening begins
+
+/**
+ * Screen-space ambient occlusion, cheap version: a sample whose neighbourhood
+ * is mostly nearer than it sits in a cavity (inside a rose's bowl, between
+ * flowers) and is darkened.
+ * @param {Grid['sub']} s @param {number} amount 0..1
+ */
+export function cavity(s, amount) {
+  const { W, H, invZ, lum } = s;
+  const R = CAVITY_RADIUS;
+  const total = (2 * R + 1) ** 2 - 1;
+  for (let r = R; r < H - R; r++) {
+    for (let c = R; c < W - R; c++) {
+      const i = r * W + c;
+      const z = invZ[i];
+      if (z === 0) continue;
+      const limit = z * CAVITY_DEPTH_RATIO;
+      let over = 0;
+      for (let dr = -R; dr <= R; dr++) {
+        const row = i + dr * W;
+        for (let dc = -R; dc <= R; dc++) if (invZ[row + dc] > limit) over++;
+      }
+      const f = over / total;
+      if (f > CAVITY_START) lum[i] *= 1 - (amount * (f - CAVITY_START)) / (1 - CAVITY_START);
+    }
+  }
 }
 
 /** A neighbour this much nearer (in 1/z) than a cell marks an edge. */
 const EDGE_DEPTH_RATIO = 1.06;
 
 /**
- * Ink outlines: a cell next to a clearly nearer surface sits just behind
- * that surface's edge, so it is darkened. This draws the rims of
- * overlapping petals and leaves, which flat shading alone loses.
+ * Legacy whole-cell ink outlines (Phase A look, off by default now that
+ * shape characters draw rims): a cell next to a clearly nearer cell is
+ * darkened.
  * @param {Grid} grid @param {number} amount 0..1 fraction of brightness removed
  */
 export function inkEdges(grid, amount) {
-  const { W, H, invZ, lum, key, pal, fillSrc } = grid;
-  fillSrc.fill(0);
+  const { W, H, invZ, lum, key, pal } = grid;
+  const marks = new Uint8Array(W * H);
   for (let r = 0; r < H; r++) {
     for (let c = 0; c < W; c++) {
       const i = r * W + c;
@@ -133,55 +247,14 @@ export function inkEdges(grid, amount) {
       const limit = z * EDGE_DEPTH_RATIO;
       if ((c > 0 && invZ[i - 1] > limit) || (c < W - 1 && invZ[i + 1] > limit)
         || (r > 0 && invZ[i - W] > limit) || (r < H - 1 && invZ[i + W] > limit)) {
-        fillSrc[i] = 1;
+        marks[i] = 1;
       }
     }
   }
   for (let i = 0; i < W * H; i++) {
-    if (!fillSrc[i]) continue;
-    const l = lum[i] * (1 - amount);
-    lum[i] = l;
-    key[i] = pal[i] * SHADES + Math.min(SHADES - 1, Math.floor(l * SHADES));
-  }
-}
-
-/** A neighbour must be this much nearer (in 1/z) to count as "in front". */
-const HOLE_DEPTH_RATIO = 1.04;
-
-/**
- * Point sampling leaves pinholes where a near surface's samples straddle a
- * cell; the cell then shows a farther surface (or nothing). A cell whose two
- * opposite neighbours (left/right or up/down) are both drawn and both
- * clearly nearer takes the nearer neighbour's values.
- * @param {Grid} grid
- */
-export function fillHoles(grid) {
-  const { W, H, invZ, fillSrc } = grid;
-  fillSrc.fill(-1);
-  for (let r = 1; r < H - 1; r++) {
-    for (let c = 1; c < W - 1; c++) {
-      const i = r * W + c;
-      const limit = invZ[i] * HOLE_DEPTH_RATIO;
-      let best = -1;
-      for (const [a, b] of [[i - 1, i + 1], [i - W, i + W]]) {
-        const za = invZ[a], zb = invZ[b];
-        if (za > limit && zb > limit) {
-          const n = za >= zb ? a : b;
-          if (best < 0 || invZ[n] > invZ[best]) best = n;
-        }
-      }
-      fillSrc[i] = best;
-    }
-  }
-  for (let i = 0; i < W * H; i++) {
-    const s = fillSrc[i];
-    if (s < 0) continue;
-    grid.invZ[i] = invZ[s];
-    grid.lum[i] = grid.lum[s];
-    grid.pal[i] = grid.pal[s];
-    grid.part[i] = grid.part[s];
-    grid.obj[i] = grid.obj[s];
-    grid.key[i] = grid.key[s];
+    if (!marks[i]) continue;
+    lum[i] *= 1 - amount;
+    key[i] = pal[i] * SHADES + shadeOf(lum[i]);
   }
 }
 
@@ -190,9 +263,11 @@ export function rampChar(l, ramp) {
   return ramp[Math.min(ramp.length - 1, Math.floor(l * ramp.length))];
 }
 
-/** Character for cell `i`, or a space if it is empty. */
+/** Character for cell `i`: a shape character, a ramp character, or a space. */
 export function charAt(grid, i, ramp) {
-  return grid.invZ[i] === 0 ? ' ' : rampChar(grid.lum[i], ramp);
+  if (grid.invZ[i] === 0) return ' ';
+  const g = grid.glyph[i];
+  return g ? String.fromCharCode(g) : rampChar(grid.lum[i], ramp);
 }
 
 /** What is drawn at (col, row), or null for empty / out of range. */
@@ -211,19 +286,29 @@ export function hexToRgb(hex) {
   return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
 }
 
+/** Shadows drift toward this tint (per-channel multiplier) instead of grey. */
+export const COOL_TINT = Object.freeze([0.82, 0.88, 1.08]);
+
 /**
  * CSS colour for every colour key. Darker shades fade the base colour toward
- * black but never fully, so dim characters stay readable on a dark page.
+ * black but never fully, so dim characters stay readable on a dark page, and
+ * (with `cool`) drift toward a cool tint the way real shadows do.
  * @param {Array<number[] | null>} palette rgb per palette index
  * @returns {string[]}
  */
-export function buildPaletteCss(palette) {
+export function buildPaletteCss(palette, { cool = true } = {}) {
   const out = new Array(palette.length * SHADES).fill('#000');
   palette.forEach((rgb, p) => {
     if (!rgb) return;
     for (let s = 0; s < SHADES; s++) {
-      const f = 0.25 + 0.75 * (s / (SHADES - 1));
-      out[p * SHADES + s] = `rgb(${Math.round(rgb[0] * f)},${Math.round(rgb[1] * f)},${Math.round(rgb[2] * f)})`;
+      const t = s / (SHADES - 1);
+      const f = 0.25 + 0.75 * t;
+      const shadow = cool ? (1 - t) ** 1.5 * 0.7 : 0;
+      const ch = (i) => {
+        const tint = 1 + (COOL_TINT[i] - 1) * shadow;
+        return Math.min(255, Math.round(rgb[i] * f * tint));
+      };
+      out[p * SHADES + s] = `rgb(${ch(0)},${ch(1)},${ch(2)})`;
     }
   });
   return out;

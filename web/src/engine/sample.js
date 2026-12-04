@@ -68,7 +68,8 @@ export function pushPoint(cloud, p, n, tag, xf = null) {
 
 const EPS = 1e-3;
 
-function surfaceNormal(fn, u, v) {
+/** Unnormalised ∂u × ∂v of fn at (u, v), by central differences. */
+export function surfaceNormal(fn, u, v) {
   const du = sub(fn(Math.min(1, u + EPS), v), fn(Math.max(0, u - EPS), v));
   const dv = sub(fn(u, Math.min(1, v + EPS)), fn(u, Math.max(0, v - EPS)));
   return cross(du, dv);
