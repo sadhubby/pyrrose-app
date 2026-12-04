@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildDimCss, buildOverlayCss, cellCss, createGrid, SHADES } from '../src/engine/raster.js';
 import { escapeHtml, toHtml, toText } from '../src/engine/export.js';
-import { createOverlay, LABEL_STYLE } from '../src/engine/labels.js';
+import { createOverlay, DIM, HIGHLIGHT, LABEL_STYLE } from '../src/engine/labels.js';
 
 /** 5×2 grid; row 0: cells 1–3 lit with one colour key, row 1 empty. */
 function sampleGrid() {
@@ -71,5 +71,17 @@ describe('labels in export', () => {
     const html = toHtml(sampleGrid(), '.#', css, { overlay: sampleOverlay() });
     expect(html).toContain(`<span style="color:${buildOverlayCss()[LABEL_STYLE.name]}">Hi</span>`);
     expect(html).toContain(`<span style="color:${buildOverlayCss()[LABEL_STYLE.line]}">-</span>`);
+  });
+
+  it('colours the label of a highlighted group whose flowers are all hidden', () => {
+    // layoutLabels ORs DIM (hidden) and HIGHLIGHT (the open group) together.
+    const css = buildOverlayCss();
+    for (const s of Object.values(LABEL_STYLE)) {
+      expect(css[s | DIM | HIGHLIGHT], `style ${s}`).toBe(css[s]);
+    }
+    const o = sampleOverlay();
+    o.style[5] = o.style[6] = LABEL_STYLE.name | DIM | HIGHLIGHT;
+    const html = toHtml(sampleGrid(), '.#', Array(2 * SHADES).fill('#000'), { overlay: o });
+    expect(html).not.toContain('undefined');
   });
 });

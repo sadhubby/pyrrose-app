@@ -348,6 +348,9 @@ export function buildOverlayCss() {
     out[style | DIM] = css(fade(rgb, 0.45));
     // A highlighted line is drawn as bright as a name.
     out[style | HIGHLIGHT] = css(style === LABEL_STYLE.line ? [232, 214, 180] : rgb);
+    // The open group's label when its flowers are all hidden: plain, not dim,
+    // since it is the one the reader picked.
+    out[style | DIM | HIGHLIGHT] = css(rgb);
   }
   return out;
 }
