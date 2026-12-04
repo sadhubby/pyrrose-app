@@ -93,7 +93,7 @@ describe('arrange', () => {
     for (const p of l.placements) {
       const y = mat3Apply(p.xf.m, [0, 1, 0]);
       for (let a = 0; a < 3; a++) expect(y[a]).toBeCloseTo(p.up[a], 9);
-      if (p.kind === 'greenery') {
+      if (p.kind === 'greenery' || p.kind === 'trailing') {
         // Foliage stems are short: they end just past the binding, above the cut.
         expect(p.stemLength).toBeCloseTo(p.bindDistance + 0.3, 9);
         expect(p.head[1] - p.up[1] * p.stemLength).toBeGreaterThan(l.cutY);
@@ -169,6 +169,100 @@ describe('arrange', () => {
     }
     const l = arrange(bouquet(), catalogs);
     expect(l.placements.find((p) => p.id === 'rose').radius).toBe(flowerCatalog.flowers.find((f) => f.id === 'rose').headRadius);
+  });
+
+  describe('biedermeier', () => {
+    const RINGS = {
+      shape: 'biedermeier',
+      stems: [
+        { flower: 'rose', color: 'red', count: 1 },
+        { flower: 'tulip', color: 'yellow', count: 6 },
+        { flower: 'rose', color: 'white', count: 10 },
+      ],
+      filler: [{ id: 'babys-breath', count: 10 }],
+    };
+
+    it('gives each entry its own ring, outward in entry order, with a lone first flower in the middle', () => {
+      const l = layout(RINGS);
+      const rings = ['s0', 's1', 's2', 'f0'].map((key, i) => {
+        const id = ['rose', 'tulip', 'rose', 'babys-breath'][i];
+        const colorId = ['red', 'yellow', 'white', undefined][i];
+        return l.placements.filter((p) => p.id === id && p.colorId === colorId).map((p) => polar(l, p));
+      });
+      expect(rings.map((r) => r.length)).toEqual([1, 6, 10, 10]);
+      expect(rings[0][0]).toBeLessThan(1e-6);
+      for (let k = 1; k < rings.length; k++) {
+        expect(Math.min(...rings[k]), `ring ${k}`).toBeGreaterThan(Math.max(...rings[k - 1]));
+      }
+    });
+
+    it('lifts smaller heads so the rings meet in an even dome', () => {
+      const l = layout(RINGS);
+      const rho = (p) => Math.hypot(...p.head.map((v, i) => v - l.dome.center[i]));
+      const tulip = l.placements.find((p) => p.id === 'tulip'), rose = l.placements.find((p) => p.colorId === 'white');
+      expect(rho(tulip)).toBeGreaterThan(rho(rose) + 0.05);
+    });
+
+    it('keeps the greenery as a collar at the rim', () => {
+      const l = layout({ ...RINGS, greenery: [{ id: 'fern', count: 6 }] });
+      for (const p of l.placements.filter((q) => q.kind === 'greenery')) expect(p.inDome).toBe(false);
+    });
+  });
+
+  describe('trailing vines', () => {
+    const VINES = { trailing: [{ id: 'ivy', count: 3 }, { id: 'amaranthus', count: 2 }] };
+
+    it('never move the flowers: they draw from their own random stream', () => {
+      const without = layout(), withVines = layout(VINES);
+      without.placements.forEach((p, i) => {
+        const q = withVines.placements[i];
+        expect(q.head).toEqual(p.head);
+        expect([q.variant, q.spin]).toEqual([p.variant, p.spin]);
+      });
+      expect(withVines.wrapFrame).toEqual(without.wrapFrame);
+    });
+
+    it('come last, and leave the rim at the front, beyond the dome', () => {
+      const l = layout(VINES);
+      const vines = l.placements.filter((p) => p.kind === 'trailing');
+      expect(vines.map((p) => p.obj)).toEqual([21, 22, 23, 24, 25]);
+      for (const p of vines) {
+        expect(p.inDome).toBe(false);
+        expect(polar(l, p)).toBeGreaterThanOrEqual(l.dome.thetaMax - 1e-9);
+        expect(p.head[2]).toBeGreaterThan(0); // the bow's side
+        expect(p.stemLength).toBeCloseTo(p.bindDistance + 0.3, 9);
+      }
+    });
+
+    it('tell the recipe which way is down, and arch out past the wrap', () => {
+      const l = layout(VINES);
+      for (const p of l.placements.filter((q) => q.kind === 'trailing')) {
+        const down = mat3Apply(p.xf.m, p.down);
+        for (let a = 0; a < 3; a++) expect(down[a]).toBeCloseTo([0, -1, 0][a], 9);
+        expect(Math.hypot(p.head[0], p.head[2]) + p.reach).toBeGreaterThan(l.wrapFrame.top.r);
+        expect(p.trail).toBeGreaterThan(0.5);
+      }
+    });
+
+    it('make a cascade\'s teardrop: much longer trails, longest in the middle', () => {
+      const vines = (l) => l.placements.filter((p) => p.kind === 'trailing');
+      const six = { trailing: [{ id: 'ivy', count: 4 }, { id: 'jasmine', count: 2 }] };
+      const round = vines(layout(six)), cascade = vines(layout({ ...six, shape: 'cascade' }));
+      const mean = (vs) => vs.reduce((s, p) => s + p.trail, 0) / vs.length;
+      expect(mean(cascade)).toBeGreaterThan(mean(round) * 1.8);
+      // Sorted by how far round from the front (+z) each vine leaves the rim.
+      const byAngle = [...cascade].sort((a, b) => Math.abs(Math.atan2(a.head[0], a.head[2])) - Math.abs(Math.atan2(b.head[0], b.head[2])));
+      const middle = byAngle.slice(0, 2), sides = byAngle.slice(-2);
+      expect(Math.min(...middle.map((p) => p.trail))).toBeGreaterThan(Math.max(...sides.map((p) => p.trail)));
+    });
+
+    it('hang shorter from a posy than from a round bouquet', () => {
+      const mean = (l) => {
+        const t = l.placements.filter((p) => p.kind === 'trailing').map((p) => p.trail);
+        return t.reduce((s, v) => s + v, 0) / t.length;
+      };
+      expect(mean(layout({ ...VINES, shape: 'posy' }))).toBeLessThan(mean(layout(VINES)));
+    });
   });
 
   it('refuses layout versions it does not know', () => {

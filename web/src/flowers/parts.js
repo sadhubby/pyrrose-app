@@ -5,8 +5,8 @@ import { BASE_SPACING } from '../engine/detail.js';
 import { pivotXf, pushPoint, surfaceNormal } from '../engine/sample.js';
 
 /** Semantic part ids carried by every point (0 = empty). */
-export const PART = Object.freeze({ petal: 1, center: 2, sepal: 3, stem: 4, leaf: 5, paper: 6, ribbon: 7 });
-export const PART_NAMES = Object.freeze(['', 'petal', 'center', 'sepal', 'stem', 'leaf', 'paper', 'ribbon']);
+export const PART = Object.freeze({ petal: 1, center: 2, sepal: 3, stem: 4, leaf: 5, paper: 6, ribbon: 7, accent: 8 });
+export const PART_NAMES = Object.freeze(['', 'petal', 'center', 'sepal', 'stem', 'leaf', 'paper', 'ribbon', 'accent']);
 
 /** Golden angle: successive petals spiral by this much, as in a real rose. */
 export const GOLDEN = 137.508 * DEG;
@@ -46,12 +46,14 @@ export function ringSteps(radius, detail = 1) {
  * @param {number} [o.serration]    saw-tooth edge depth 0..1 (leaves)
  * @param {number} [o.teeth]
  * @param {number} [o.twist]        radians of twist from base to tip
+ * @param {number} [o.ruffle]       wavy edge, as a fraction of the half-width (peony petals)
+ * @param {number} [o.ruffles]      waves across the width
  * @returns {(u: number, v: number) => number[]}
  */
 export function sheet(o) {
   const {
     length, width, widestAt = 0.5, fullness = 0.7, cup = 0, curl = 0, curlPower = 3, reflex = 0, roll = 0,
-    fold = 0, serration = 0, teeth = 8, twist = 0,
+    fold = 0, serration = 0, teeth = 8, twist = 0, ruffle = 0, ruffles = 5,
   } = o;
   const a = Math.log(0.5) / Math.log(widestAt);
   const half = width / 2;
@@ -64,7 +66,9 @@ export function sheet(o) {
     const edge = Math.abs(s) > 0.6 ? Math.abs(s) - 0.6 : 0;
     const z = -cup * s * s * hw + fold * Math.abs(s) * hw
       + (curl * Math.pow(u, curlPower) + reflex * 0.4 * tip * tip) * length
-      + roll * 6 * edge * edge * u * u * hw;
+      + roll * 6 * edge * edge * u * u * hw
+      // Waves grow toward the rim (u) and the sides (|s|), so the base stays smooth.
+      + (ruffle ? ruffle * hw * u * u * (0.35 + 0.65 * Math.abs(s)) * Math.sin(ruffles * Math.PI * s + 7 * u) : 0);
     if (!twist) return [x, u * length, z];
     const t = twist * u, c = Math.cos(t), sn = Math.sin(t);
     return [c * x + sn * z, u * length, -sn * x + c * z];

@@ -6,8 +6,7 @@
 export const BOUQUET_VERSION = 2;
 /** Layout algorithms this build can draw; the newest is the default. */
 export const LAYOUT_VERSIONS = Object.freeze([1]);
-export const SHAPES = Object.freeze(['round', 'posy']);
-const LATER_SHAPES = ['cascade', 'biedermeier'];
+export const SHAPES = Object.freeze(['round', 'posy', 'cascade', 'biedermeier']);
 export const RIBBON_STYLES = Object.freeze(['bow', 'tails']);
 
 export const LIMITS = Object.freeze({
@@ -18,6 +17,8 @@ export const LIMITS = Object.freeze({
   stems: 30,
   /** filler + greenery in total */
   extras: 24,
+  /** trailing vines in total */
+  trailing: 8,
   to: 40,
   from: 40,
   message: 500,
@@ -38,14 +39,14 @@ const TOP_KEYS = [
  * @property {2} version
  * @property {number} layoutVersion
  * @property {number} seed               uint32
- * @property {'round' | 'posy'} shape
+ * @property {'round' | 'posy' | 'cascade' | 'biedermeier'} shape
  * @property {StemEntry[]} stems
  * @property {ExtraEntry[]} filler
  * @property {ExtraEntry[]} greenery
- * @property {[]} trailing               B2
+ * @property {ExtraEntry[]} trailing
  * @property {{ id: string, color?: string }} wrap
  * @property {{ id: string, color?: string, style?: 'bow' | 'tails' }} ribbon
- * @property {[]} accents                B2
+ * @property {string[]} accents          accent ids, each at most once
  * @property {{ to?: string, from?: string, message?: string }} [note]
  * @property {{ spotifyTrackId: string }} [song]
  *
@@ -81,8 +82,7 @@ export function validateBouquet(input, { flowers, extras }, { randomSeed = defau
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) fail('seed', 'must be a whole number from 0 to 4294967295');
 
   const shape = input.shape ?? 'round';
-  if (LATER_SHAPES.includes(shape)) fail('shape', `"${shape}" is coming in B2`);
-  else if (!SHAPES.includes(shape)) fail('shape', `must be one of ${SHAPES.join(', ')}`);
+  if (!SHAPES.includes(shape)) fail('shape', `must be one of ${SHAPES.join(', ')}`);
 
   const stems = stemList(input.stems, flowers, fail);
   const filler = extraList(input.filler, 'filler', extras, fail);
@@ -91,8 +91,16 @@ export function validateBouquet(input, { flowers, extras }, { randomSeed = defau
   if (extraTotal > LIMITS.extras) {
     fail('filler', `filler and greenery add up to ${extraTotal}; the most is ${LIMITS.extras}`);
   }
-  later(input.trailing, 'trailing', 'trailing vines are', fail);
-  later(input.accents, 'accents', 'accents are', fail);
+  const trailing = extraList(input.trailing, 'trailing', extras, fail);
+  const trailingTotal = trailing.reduce((s, e) => s + e.count, 0);
+  if (trailingTotal > LIMITS.trailing) {
+    fail('trailing', `has ${trailingTotal} vines; the most is ${LIMITS.trailing}`);
+  }
+  // The trailing vines are what make a cascade; without them it is a round bouquet.
+  if (shape === 'cascade' && Array.isArray(input.trailing ?? []) && trailing.length === 0) {
+    fail('trailing', 'a cascade needs at least one trailing vine');
+  }
+  const accents = accentList(input.accents, extras, fail);
 
   const wrap = finishing(input.wrap, 'wrap', { id: 'kraft' }, extras, fail);
   const ribbon = finishing(input.ribbon, 'ribbon', { id: 'satin', style: 'bow' }, extras, fail);
@@ -103,7 +111,7 @@ export function validateBouquet(input, { flowers, extras }, { randomSeed = defau
   /** @type {Bouquet} */
   const bouquet = {
     version, layoutVersion, seed, shape, stems, filler, greenery,
-    trailing: [], wrap, ribbon, accents: [],
+    trailing, wrap, ribbon, accents,
     ...(note && { note }),
     ...(song && { song }),
   };
@@ -244,10 +252,24 @@ function songOf(value, fail) {
   return { spotifyTrackId: id };
 }
 
-function later(value, path, what, fail) {
-  if (value === undefined) return;
-  if (!Array.isArray(value)) fail(path, 'must be a list');
-  else if (value.length) fail(path, `${what} coming in B2`);
+/** Accents: a list of accent ids, e.g. ["pearls", "brooch"], each at most once. */
+function accentList(value, extras, fail) {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) {
+    fail('accents', 'must be a list');
+    return [];
+  }
+  const out = [];
+  value.forEach((id, i) => {
+    const path = `accents[${i}]`;
+    const extra = extras.find((e) => e.id === id);
+    if (!extra) return fail(path, `unknown accent ${quote(id)}`);
+    if (extra.kind !== 'accent') return fail(path, `"${extra.id}" is ${extra.kind}, not an accent`);
+    const seen = out.indexOf(extra.id);
+    if (seen >= 0) return fail(path, `duplicates accents[${value.indexOf(id)}]`);
+    out.push(extra.id);
+  });
+  return out;
 }
 
 function countOf(value, path, fail) {

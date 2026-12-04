@@ -120,11 +120,11 @@ The viewer stores only choices plus a `seed`. Positions are recomputed determini
 - **Round:** focal flowers sit near the crown, placed by golden-angle phyllotaxis. Secondary flowers form a ring around them. Filler fills the gaps with seeded Poisson-disc sampling. Greenery sits at the rim, tilted outward.
 - **Posy:** a smaller, looser dome with more greenery showing.
 - **Cascade:** a round top, with trailing vines on Bézier curves hanging down the front in a teardrop shape.
-- **Biedermeier:** concentric rings, one flower type per ring.
+- **Biedermeier:** concentric rings, one flower entry per ring, outward in the order they were added; heads are lifted to one even dome.
 - **Finishing:** the wrap is a cone with a crinkle-noise normal for kraft or tissue paper, or bare stems. The ribbon is a band at the binding point, plus a bow or long tails. Accents:
-  - pearls: dotted strand
-  - brooch: bright cluster at the binding point
-  - charm: tag hanging from the ribbon
+  - pearls: a strand spiralling down the handle (wound round the tie on bare stems)
+  - brooch: a faceted jewel cluster pinned on the bow's knot
+  - charm: a gold heart locket on a chain from the ribbon, resting on the handle
 
 **Catalog (`catalog/flowers.json`).** The existing `id`, `name`, `scientificName`, `meaning` and `accent` fields carry over. `parts`, `procedural` and `model` are replaced by:
 - `recipe` plus params
@@ -173,6 +173,10 @@ below about 0.1 was invisible (under one character). Shipped values:
 | tulip | 0.2 | 18° |
 | daisy | 0.13 | 10° |
 | sunflower | 0.05 | 20° |
+| peony | 0.09 | 14° |
+| ranunculus | 0.14 | 12° |
+| lily | 0.1 | 14° |
+| lavender | 0.12 | 6° |
 
 The sunflower first had a 35° nod. That turned its face sideways in a
 bouquet, so only the back of the head showed.
@@ -282,7 +286,7 @@ Drafts autosave to `localStorage`. `vite-plugin-pwa` adds the manifest and servi
 |---|-------|-----------|
 | A ✅ | **Engine spike**: math, sample, raster, canvas, orbit; rose + tulip recipes. Done 2026-12-04, see [ascii-engine.md](ascii-engine.md); real-phone check pending | One flower orbits smoothly at 120×60 on desktop and ≥30 fps on a mid-range phone; looks good |
 | A2 ✅ | **Quality pass**: supersampled shape characters, detail follows zoom, richer light, seeded variation. Done 2026-12-04, see [ascii-engine.md](ascii-engine.md) | Outlines read as lines; zooming into a bloom stays solid; 30 roses under 6 ms/frame |
-| B | **Bouquet**. B1 done 2026-12-04 on `feat/bouquet-b1`: natural variation, schema, round and posy layouts, assembly, eucalyptus, fern, baby's breath, wrap, ribbon, daisy, sunflower, lab bouquet mode; see [bouquet-format.md](bouquet-format.md). B2 next: peony, lily, ranunculus, lavender, cascade with vines, Biedermeier, accents: natural variation (curved stems, head nod, openness; see [Natural variation](#natural-variation-realism)), schema, `arrange.js` (round first, then posy, cascade, Biedermeier), extras geometry, 8-flower catalog | Same seed gives an identical grid; every shape renders with wrap and ribbon |
+| B ✅ | **Bouquet**. B1 done 2026-12-04 on `feat/bouquet-b1`: natural variation, schema, round and posy layouts, assembly, eucalyptus, fern, baby's breath, wrap, ribbon, daisy, sunflower, lab bouquet mode; see [bouquet-format.md](bouquet-format.md). B2 done 2026-12-04 on `feat/bouquet-b2-more-flowers-and-shapes`: peony and ranunculus, lily and lavender, trailing vines, cascade, Biedermeier, accents | Same seed gives an identical grid; every shape renders with wrap and ribbon |
 | C | **Labels and interaction**: leader lines, gutters, mobile legend, tap → info card | Labels never overlap and don't flicker while orbiting; hidden flowers dim |
 | D | **Creator PWA**: steps 1–6, drafts, Spotify preview, copy link | A bouquet built on a phone can be opened by link (local or Supabase) |
 | E | **Backend**: migration 0002, `get_bouquet` RPC, `send-bouquet` + Resend + Turnstile | A real email arrives with the ASCII snapshot and a working link; anon can't list bouquets |

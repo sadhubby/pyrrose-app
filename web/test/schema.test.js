@@ -128,8 +128,12 @@ describe('validateBouquet: rejections', () => {
     ['an unknown stem field', { stems: [{ flower: 'rose', size: 2 }] }, 'stems[0].size'],
     ['greenery used as filler', { ...base, filler: [{ id: 'fern' }] }, 'filler[0].id'],
     ['an unknown greenery', { ...base, greenery: [{ id: 'moss' }] }, 'greenery[0].id'],
-    ['trailing vines', { ...base, trailing: [{ id: 'ivy', count: 2 }] }, 'trailing'],
-    ['accents', { ...base, accents: ['pearls'] }, 'accents'],
+    ['greenery used as a vine', { ...base, trailing: [{ id: 'fern' }] }, 'trailing[0].id'],
+    ['an unknown vine', { ...base, trailing: [{ id: 'wisteria' }] }, 'trailing[0].id'],
+    ['accents that are not a list', { ...base, accents: 'pearls' }, 'accents'],
+    ['an unknown accent', { ...base, accents: ['pearls', 'tiara'] }, 'accents[1]'],
+    ['a ribbon used as an accent', { ...base, accents: ['satin'] }, 'accents[0]'],
+    ['an accent listed twice', { ...base, accents: ['brooch', 'pearls', 'brooch'] }, 'accents[2]'],
     ['an unknown wrap', { ...base, wrap: { id: 'foil' } }, 'wrap.id'],
     ['a ribbon id used as wrap', { ...base, wrap: { id: 'satin' } }, 'wrap.id'],
     ['a bad colour', { ...base, wrap: { id: 'kraft', color: 'brown' } }, 'wrap.color'],
@@ -146,8 +150,20 @@ describe('validateBouquet: rejections', () => {
     expect(r.errors.map((e) => e.path)).toContain(path);
   });
 
-  it('says B2 shapes are coming', () => {
-    expect(check({ ...base, shape: 'cascade' }).errors).toEqual([{ path: 'shape', message: '"cascade" is coming in B2' }]);
+  it('accepts every shape', () => {
+    for (const shape of ['round', 'posy', 'biedermeier']) expect(check({ ...base, shape }).ok, shape).toBe(true);
+    expect(check({ ...base, shape: 'cascade', trailing: [{ id: 'ivy' }] }).ok).toBe(true);
+  });
+
+  it('keeps accents in the order given', () => {
+    expect(check({ ...base, accents: ['charm', 'pearls', 'brooch'] }).bouquet.accents).toEqual(['charm', 'pearls', 'brooch']);
+    expect(check({ ...base, accents: null }).bouquet.accents).toEqual([]);
+  });
+
+  it('needs at least one trailing vine for a cascade', () => {
+    expect(check({ ...base, shape: 'cascade' }).errors)
+      .toEqual([{ path: 'trailing', message: 'a cascade needs at least one trailing vine' }]);
+    expect(check({ ...base, shape: 'cascade', trailing: [{ id: 'ivy' }] }).ok).toBe(true);
   });
 
   it('rejects 31 stems in total', () => {
@@ -159,6 +175,13 @@ describe('validateBouquet: rejections', () => {
       ],
     });
     expect(r.errors).toEqual([{ path: 'stems', message: 'has 31 stems; the most is 30' }]);
+  });
+
+  it('accepts trailing vines up to 8 in total', () => {
+    const ok = check({ ...base, trailing: [{ id: 'ivy', count: 5 }, { id: 'jasmine', count: 3 }] });
+    expect(ok.bouquet.trailing).toEqual([{ id: 'ivy', count: 5 }, { id: 'jasmine', count: 3 }]);
+    expect(check({ ...base, trailing: [{ id: 'ivy', count: 6 }, { id: 'amaranthus', count: 3 }] }).errors)
+      .toEqual([{ path: 'trailing', message: 'has 9 vines; the most is 8' }]);
   });
 
   it('rejects more than 24 filler and greenery together', () => {
@@ -182,9 +205,10 @@ describe('catalogs', () => {
     const ids = extrasCatalog.extras.map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const e of extrasCatalog.extras) {
-      expect(['greenery', 'filler', 'wrap', 'ribbon']).toContain(e.kind);
+      expect(['greenery', 'filler', 'trailing', 'wrap', 'ribbon', 'accent']).toContain(e.kind);
       if (e.kind === 'wrap' || e.kind === 'ribbon') expect(e.defaultColor).toMatch(/^#[0-9a-f]{6}$/);
-      else expect(e.meaning).toBeTruthy();
+      // Plants carry a meaning; paper, ribbon and accents do not.
+      else if (e.kind !== 'accent') expect(e.meaning).toBeTruthy();
     }
   });
 });
