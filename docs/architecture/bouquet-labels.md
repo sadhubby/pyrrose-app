@@ -1,6 +1,6 @@
 # Bouquet labels and tap-to-info (Phase C)
 
-Status: Draft
+Status: Complete
 Last updated: 2026-12-04
 
 ## Overview
@@ -166,6 +166,80 @@ reachable by keyboard; Enter opens the card.
 - Playwright: every preset at desktop and phone size, a slow full orbit with
   screenshots checked for flicker, hover and click on desktop, tap and the
   list on phone, keyboard open and close of the card, clean console.
+
+## As shipped
+
+Built on `feat/flower-labels-and-info-card` (2026-12-04). Where the code
+differs from the design above, this section wins.
+
+### Thresholds (`web/src/engine/labels.js`)
+
+| Constant | Value | What it does |
+| :- | :- | :- |
+| `GUTTER` | 24 | gutter width each side, in columns |
+| `DESKTOP_MIN_COLS` | 110 | narrower grids get phone markers |
+| `MIN_VISIBLE` | 3 | head cells a member needs to become the target |
+| `KEEP_VISIBLE` | 1 | head cells that keep last frame's member |
+| `REAPPEAR` | 6 | head cells a hidden group needs to come back |
+| `SNAP` | 3 | how far a new member's line end may move off the anchor to land on the member |
+| `KEEP_SNAP` | 9 | the same for the kept member; also the radius that counts as "head" |
+| `MEMBER_SWITCH` | 1.5 | another member must have this many times the kept one's cells… |
+| `SWITCH_MARGIN` | 3 | …and at least this many more |
+| `DEAD_BAND` | 6 | columns around the centre where a label keeps its side |
+
+### Rules learned while tuning
+
+Only the classic preset was in the first flicker test. Orbiting the mixed
+preset in the browser showed labels blinking and lines hopping, so:
+
+- **Visibility counts head cells only**: a member's cells within
+  `KEEP_SNAP` of its anchor. Counting all its cells let a visible stem keep
+  a hidden head's label lit.
+- **Separate thresholds to keep, take and regain a target** (1 / 3 / 6), so
+  a group near the edge of visibility doesn't blink.
+- **An absolute switch margin** on top of the ratio: with 2 cells against 3,
+  the ratio alone switched on noise.
+- **No switch to a member across the centre** while the kept member still
+  shows, since the line would cross the bouquet. With no kept member,
+  members on the label's own side are preferred.
+- **Overflow:** a side over capacity (`(H+1)/3` labels) sends the labels
+  nearest the centre across; anything still over is dropped, hidden labels
+  first.
+- **Flicker test windows:** a side may not flip back within 10 orbit steps
+  (11.5°); a line end may not hop back within 5. Neighbouring flowers of one
+  group that really do take turns hiding each other may still swap; that is
+  occlusion, not flicker. The test runs on all 6 presets.
+
+### Colours (`raster.js`)
+
+| Style | RGB |
+| :- | :- |
+| line | 150, 132, 112 |
+| line, highlighted | 232, 214, 180 |
+| name | 240, 228, 206 |
+| meaning | 201, 168, 104 |
+| marker | 255, 244, 220 |
+| dimmed bouquet | warm grey ramp, brightest 92, 84, 76 |
+
+Dim label variants fade 45% toward the background (20, 17, 15). In text,
+`─` is written as `-`.
+
+### Lab
+
+- Hover highlights only on devices that can hover, and not while the card
+  is open. A click opens the card; a click that misses every group closes
+  it. A drag over 6 px or a pinch is never a tap.
+- Phone: the legend lists every group and dims those not on screen; its
+  rows open the card.
+- A "labels" button turns them off (`labels=0` in the URL).
+- The highlight is drawn by the view (`cellCss` with the highlighted
+  objects), not as a `render` option.
+
+### Still open
+
+- On phones the legend takes about 30% of the height, so the bouquet is
+  small (Phase F).
+- The real-phone check.
 
 ## Calls made in writing this up (the user can override)
 
