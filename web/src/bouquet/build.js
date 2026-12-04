@@ -14,14 +14,15 @@ const MAX_PALETTE = 256;
 /**
  * @typedef {object} BouquetObject
  * @property {number} obj
- * @property {'flower' | 'filler' | 'greenery'} kind
+ * @property {'flower' | 'filler' | 'greenery' | 'wrap' | 'ribbon'} kind
  * @property {string} id
  * @property {string} name
  * @property {string} [colorId]
  * @property {string} [colorMeaning]
  * @property {string} [meaning]
  * @property {string} role
- * @property {number[]} anchor   world centre of the bloom (label leader-line target)
+ * @property {number[]} anchor   world centre of the bloom, or of the object's
+ *   foliage, paper or ribbon (label leader-line target)
  */
 
 /** Per-stem geometry, keyed by everything that shapes it. Shared between bouquets. */
@@ -45,6 +46,21 @@ export function buildBouquet(bouquet, catalogs, { detail = 1 } = {}) {
   const objects = [];
   const missing = new Set();
 
+  /** One palette block per key (recipe + colour), shared by every stem that uses it. */
+  const paletteBlock = (key, make) => {
+    let offset = blocks.get(key);
+    if (offset === undefined) {
+      const block = make();
+      offset = palette.length - 1; // index 0 of every block is unused
+      if (offset + block.length > MAX_PALETTE) {
+        throw new Error(`bouquet needs more than ${MAX_PALETTE} palette entries`);
+      }
+      for (let i = 1; i < block.length; i++) palette[offset + i] = block[i] ?? null;
+      blocks.set(key, offset);
+    }
+    return offset;
+  };
+
   for (const p of layout.placements) {
     const entry = p.kind === 'flower'
       ? catalogs.flowers.find((f) => f.id === p.id)
@@ -56,18 +72,8 @@ export function buildBouquet(bouquet, catalogs, { detail = 1 } = {}) {
     }
     const color = p.kind === 'flower' ? entry.colors.find((c) => c.id === p.colorId) : null;
 
-    // One palette block per recipe + colour, shared by every stem that uses it.
-    const blockKey = `${p.kind}|${p.id}|${p.colorId ?? ''}`;
-    let offset = blocks.get(blockKey);
-    if (offset === undefined) {
-      const block = color ? recipe.palette(hexToRgb(color.hex)) : recipe.palette();
-      offset = palette.length - 1; // index 0 of every block is unused
-      if (offset + block.length > MAX_PALETTE) {
-        throw new Error(`bouquet needs more than ${MAX_PALETTE} palette entries`);
-      }
-      for (let i = 1; i < block.length; i++) palette[offset + i] = block[i] ?? null;
-      blocks.set(blockKey, offset);
-    }
+    const offset = paletteBlock(`${p.kind}|${p.id}|${p.colorId ?? ''}`,
+      () => (color ? recipe.palette(hexToRgb(color.hex)) : recipe.palette()));
 
     const src = stemCloud(entry, recipe, p, layout, detail);
     const before = cloud.n;
@@ -81,7 +87,30 @@ export function buildBouquet(bouquet, catalogs, { detail = 1 } = {}) {
       ...(color && { colorId: color.id, colorMeaning: color.meaning }),
       ...(entry.meaning && { meaning: entry.meaning }),
       role: p.role,
-      anchor: bloomCentre(cloud, before, cloud.n) ?? [...p.head],
+      anchor: centreOf(cloud, before, cloud.n) ?? [...p.head],
+    });
+  }
+
+  // Wrap and ribbon, built in world space around the binding, numbered after the stems.
+  let nextObj = layout.placements.length + 1;
+  for (const kind of /** @type {const} */ (['wrap', 'ribbon'])) {
+    const spec = bouquet[kind];
+    if (!spec || spec.id === 'none') continue;
+    const entry = catalogs.extras.find((e) => e.kind === kind && e.id === spec.id);
+    const recipe = EXTRA_RECIPES[entry.recipe];
+    if (!recipe) {
+      missing.add(spec.id);
+      continue;
+    }
+    const obj = nextObj++;
+    const offset = paletteBlock(`${kind}|${spec.id}|${spec.color}`, () => recipe.palette(hexToRgb(spec.color)));
+    const params = { id: spec.id, ...(kind === 'ribbon' && { style: spec.style, wrapped: bouquet.wrap.id !== 'none' }) };
+    const src = finishingCloud(recipe, kind, params, layout, bouquet.seed, detail);
+    const before = cloud.n;
+    appendCloud(cloud, src, { palOffset: offset, obj, clipBelowY: layout.cutY });
+    objects.push({
+      obj, kind, id: spec.id, name: entry.name ?? spec.id, role: kind,
+      anchor: centreOf(cloud, before, cloud.n) ?? [0, 0, 0],
     });
   }
 
@@ -110,17 +139,35 @@ function stemCloud(entry, recipe, p, layout, detail) {
   return cloud;
 }
 
-/** Mean position of the petal and centre points in [from, to), or null. */
-function bloomCentre(cloud, from, to) {
-  const sum = [0, 0, 0];
-  let n = 0;
-  for (let i = from; i < to; i++) {
-    const part = cloud.part[i];
-    if (part !== PART.petal && part !== PART.center) continue;
-    sum[0] += cloud.pos[i * 3];
-    sum[1] += cloud.pos[i * 3 + 1];
-    sum[2] += cloud.pos[i * 3 + 2];
-    n++;
+function finishingCloud(recipe, kind, params, layout, seed, detail) {
+  const key = [kind, JSON.stringify(params), detail, seed, JSON.stringify(layout.wrapFrame)].join('|');
+  let cloud = stemCache.get(key);
+  if (!cloud) {
+    cloud = createCloud();
+    recipe.build(cloud, { detail, obj: 0, variant: seed, frame: layout.wrapFrame, params });
+    if (stemCache.size >= STEM_CACHE_MAX) stemCache.delete(stemCache.keys().next().value);
+    stemCache.set(key, cloud);
   }
-  return n ? sum.map((v) => v / n) : null;
+  return cloud;
+}
+
+/**
+ * Where a label should point: the mean of the bloom's petal and centre
+ * points; for foliage, paper and ribbon (no petals), the mean of everything
+ * except stems. Null for an empty range.
+ */
+function centreOf(cloud, from, to) {
+  const mean = (keep) => {
+    const sum = [0, 0, 0];
+    let n = 0;
+    for (let i = from; i < to; i++) {
+      if (!keep(cloud.part[i])) continue;
+      sum[0] += cloud.pos[i * 3];
+      sum[1] += cloud.pos[i * 3 + 1];
+      sum[2] += cloud.pos[i * 3 + 2];
+      n++;
+    }
+    return n ? sum.map((v) => v / n) : null;
+  };
+  return mean((part) => part === PART.petal || part === PART.center) ?? mean((part) => part !== PART.stem);
 }

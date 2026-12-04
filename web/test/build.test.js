@@ -50,18 +50,38 @@ describe('buildBouquet', () => {
     expect(c.pos.subarray(0, 300)).not.toEqual(a.pos.subarray(0, 300));
   });
 
-  it('lists one object per stem with its meaning and an anchor inside the bouquet', () => {
+  it('lists one object per stem, then the wrap and ribbon, each with an anchor inside the bouquet', () => {
     const { objects, bounds } = buildBouquet(FLOWERS_ONLY, catalogs, { detail: 0.5 });
-    expect(objects.map((o) => o.obj)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(objects.map((o) => o.obj)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(objects[0]).toMatchObject({ kind: 'flower', id: 'rose', name: 'Rose', colorId: 'red', colorMeaning: 'Romantic love', role: 'focal' });
     expect(objects[7]).toMatchObject({ id: 'tulip', colorId: 'yellow', role: 'secondary' });
+    expect(objects[8]).toMatchObject({ kind: 'wrap', id: 'kraft', name: 'Kraft paper' });
+    expect(objects[9]).toMatchObject({ kind: 'ribbon', id: 'satin', name: 'Satin ribbon' });
     for (const o of objects) {
       for (let a = 0; a < 3; a++) {
         expect(o.anchor[a]).toBeGreaterThanOrEqual(bounds.min[a]);
         expect(o.anchor[a]).toBeLessThanOrEqual(bounds.max[a]);
       }
-      expect(o.anchor[1]).toBeGreaterThan(0.5); // a bloom, up in the dome
+      if (o.kind === 'flower') expect(o.anchor[1]).toBeGreaterThan(0.5); // a bloom, up in the dome
     }
+  });
+
+  it('leaves out a wrap or ribbon of "none"', () => {
+    const r = buildBouquet({ ...FLOWERS_ONLY, wrap: { id: 'none' }, ribbon: { id: 'none' } }, catalogs, { detail: 0.5 });
+    expect(r.objects.map((o) => o.kind)).not.toContain('wrap');
+    expect(r.objects.map((o) => o.kind)).not.toContain('ribbon');
+  });
+
+  it('draws greenery and filler with their own objects and meanings', () => {
+    const b = valid({ seed: 4, stems: [{ flower: 'rose' }], filler: [{ id: 'babys-breath', count: 2 }], greenery: [{ id: 'eucalyptus' }, { id: 'fern' }] });
+    const { objects, missing } = buildBouquet(b, catalogs, { detail: 0.5 });
+    expect(missing).toEqual([]);
+    expect(objects.slice(1, 5)).toMatchObject([
+      { kind: 'filler', id: 'babys-breath', meaning: 'Everlasting love' },
+      { kind: 'filler', id: 'babys-breath' },
+      { kind: 'greenery', id: 'eucalyptus', meaning: 'Protection' },
+      { kind: 'greenery', id: 'fern', meaning: 'Sincerity' },
+    ]);
   });
 
   it('tags every point with its stem and gives every palette index a colour', () => {
@@ -72,7 +92,8 @@ describe('buildBouquet', () => {
       expect(palette[cloud.pal[i]], `pal ${cloud.pal[i]}`).toBeTruthy();
       seen.add(cloud.obj[i]);
     }
-    expect([...seen].sort((a, b) => a - b)).toEqual(Array.from({ length: FULL_COUNT }, (_, i) => i + 1));
+    // Stems, then the wrap and the ribbon.
+    expect([...seen].sort((a, b) => a - b)).toEqual(Array.from({ length: FULL_COUNT + 2 }, (_, i) => i + 1));
   });
 
   it('shares one palette block per flower and colour', () => {
@@ -121,9 +142,12 @@ describe('buildBouquet', () => {
   });
 
   it('lists extras it cannot draw yet instead of failing', () => {
-    const r = buildBouquet(valid({ seed: 3, stems: [{ flower: 'rose' }], greenery: [{ id: 'fern', count: 2 }] }), catalogs, { detail: 0.5 });
-    expect(r.objects).toHaveLength(1);
-    expect(r.missing).toEqual(['fern']);
+    const moss = { id: 'moss', name: 'Moss', kind: 'greenery', headRadius: 0.2, recipe: 'moss' };
+    const withMoss = { ...catalogs, extras: [...catalogs.extras, moss] };
+    const b = validateBouquet({ seed: 3, stems: [{ flower: 'rose' }], greenery: [{ id: 'moss', count: 2 }] }, withMoss).bouquet;
+    const r = buildBouquet(b, withMoss, { detail: 0.5 });
+    expect(r.objects.map((o) => o.kind)).toEqual(['flower', 'wrap', 'ribbon']);
+    expect(r.missing).toEqual(['moss']);
   });
 });
 
@@ -132,7 +156,7 @@ describe('presets', () => {
     expect(validateBouquet(p.bouquet, catalogs).errors).toEqual([]);
   });
 
-  // Text snapshots of whole bouquets. Extras show up once B1.4 draws them.
+  // Text snapshots of whole bouquets: any change to the look shows up as a diff.
   it.each(PRESETS.flatMap((p) => [[p.id, 'front', 0, 0.15], [p.id, 'high', 2.2, 0.75]]))(
     'renders %s from the %s',
     (id, _view, yaw, pitch) => {

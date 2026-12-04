@@ -93,7 +93,13 @@ describe('arrange', () => {
     for (const p of l.placements) {
       const y = mat3Apply(p.xf.m, [0, 1, 0]);
       for (let a = 0; a < 3; a++) expect(y[a]).toBeCloseTo(p.up[a], 9);
-      expect(p.head[1] - p.up[1] * p.stemLength).toBeCloseTo(l.cutY, 9);
+      if (p.kind === 'greenery') {
+        // Foliage stems are short: they end just past the binding, above the cut.
+        expect(p.stemLength).toBeCloseTo(p.bindDistance + 0.3, 9);
+        expect(p.head[1] - p.up[1] * p.stemLength).toBeGreaterThan(l.cutY);
+      } else {
+        expect(p.head[1] - p.up[1] * p.stemLength).toBeCloseTo(l.cutY, 9);
+      }
     }
   });
 
@@ -143,7 +149,8 @@ describe('arrange', () => {
     expect(top.r).toBeGreaterThan(waist.r);
     expect(bottom.r).toBeGreaterThan(waist.r);
     for (const p of l.placements) {
-      // Where each axis crosses the wrap's bottom edge, it is inside the paper.
+      // Where each stem that reaches it crosses the wrap's bottom edge, it is inside the paper.
+      if (p.head[1] - p.up[1] * p.stemLength > bottom.y) continue;
       const s = (bottom.y - p.head[1]) / p.up[1];
       expect(Math.hypot(p.head[0] + s * p.up[0], p.head[2] + s * p.up[2])).toBeLessThan(bottom.r);
     }

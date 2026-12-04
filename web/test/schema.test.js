@@ -44,7 +44,7 @@ describe('validateBouquet: valid input', () => {
       greenery: [],
       trailing: [],
       wrap: { id: 'kraft', color: '#c8a27a' },
-      ribbon: { id: 'satin', color: '#f2c4ce', style: 'bow' },
+      ribbon: { id: 'satin', color: '#e3859c', style: 'bow' },
       accents: [],
     });
   });

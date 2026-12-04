@@ -5,8 +5,8 @@ import { BASE_SPACING } from '../engine/detail.js';
 import { pivotXf, pushPoint, surfaceNormal } from '../engine/sample.js';
 
 /** Semantic part ids carried by every point (0 = empty). */
-export const PART = Object.freeze({ petal: 1, center: 2, sepal: 3, stem: 4, leaf: 5 });
-export const PART_NAMES = Object.freeze(['', 'petal', 'center', 'sepal', 'stem', 'leaf']);
+export const PART = Object.freeze({ petal: 1, center: 2, sepal: 3, stem: 4, leaf: 5, paper: 6, ribbon: 7 });
+export const PART_NAMES = Object.freeze(['', 'petal', 'center', 'sepal', 'stem', 'leaf', 'paper', 'ribbon']);
 
 /** Golden angle: successive petals spiral by this much, as in a real rose. */
 export const GOLDEN = 137.508 * DEG;

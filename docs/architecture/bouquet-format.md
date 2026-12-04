@@ -1,6 +1,6 @@
 # Bouquet format (version 2)
 
-Status: In progress (schema, layout v1 and assembly done; extras geometry in B1.4)
+Status: In progress (schema, layout v1, assembly and extras done; daisy and sunflower in B1.5)
 Last updated: 2026-12-04
 
 ## Overview
@@ -73,12 +73,18 @@ Geometry:
     interleaved evenly
   - the rest of the greenery in a ring 4–22° beyond the rim, sunk 0.1
   - filler is sunk 0.08
+- Greenery stems are short: they end 0.3 past the binding instead of at the
+  cut line, so only flower and filler stems set the width of the wrap's
+  skirt.
 - A relaxation pass then pushes apart any heads closer than 0.9 × the sum of
   their radii. Mixed head sizes otherwise came as close as 0.22 × in a sweep
   of 200 seeds.
-- `wrapFrame` is an hourglass: gathered at the binding (where the ribbon
-  goes), flaring up to just under the rim heads and down past the stems'
-  splay. `wobbleScale` calms the stems' natural bends as the bouquet fills
+- `wrapFrame` is an hourglass:
+  - gathered at the binding (waist radius 0.13), where the ribbon goes
+  - flaring up to 0.85 × the rim heads' height, so the paper frames the
+    bouquet
+  - flaring down 0.55 past the binding, wide enough for the flower stems'
+    splay `wobbleScale` calms the stems' natural bends as the bouquet fills
   up (1 at a few stems, 0.5 at 30).
 
 **What layout version 1 freezes.** All of the following decides where a head
@@ -109,7 +115,8 @@ stem with its recipe, and appends everything into one cloud. It returns:
 
 Contract:
 - **`obj` is the placement's `obj`**, so `hitTest` on the grid maps straight
-  to `objects`.
+  to `objects`. The wrap and then the ribbon follow the stems as the next
+  two numbers. A `"none"` wrap or ribbon adds no object.
 - **Palette blocks:** one per kind + id + colour, shared by every stem that
   uses it, appended at `palOffset`. Index 0 of each block is unused, because
   recipes number their palettes from 1. More than 256 entries throws.
@@ -130,8 +137,12 @@ Measured (Node, this dev machine), for the 30-stem "mixed" preset:
 
 | Detail | Points | Render | Build (cold) |
 | :- | :- | :- | :- |
-| 0.6 | 140k | 2.4 ms/frame | 110 ms |
-| 1 | 361k | 5.0 ms/frame | 221 ms |
+| 0.6 | 210k | 3.3 ms/frame | 173 ms |
+| 1 | 498k | 6.6 ms/frame | 336 ms |
+
+These figures include greenery, filler, wrap and ribbon. At normal framing
+the view picks detail 0.5 (158k points, 2.1 ms in Chrome). Detail 1 appears
+only when zoomed in.
 
 **Known issue:** a cold build blocks the main thread. It runs in idle time,
 but on a phone it may still be a visible pause on load and when zooming
@@ -170,6 +181,13 @@ building to a worker or spread it over several idle callbacks.
   of the stem above the binding; tulip leaves near the base are dropped).
   That is what florists do, and it keeps foliage from poking through the
   wrap.
+- **The default satin colour is a deeper rose pink (`#e3859c`), not the
+  pale pink from the first plan.** Pale colours shade toward white, so at
+  ASCII sizes the ribbon read as white. A stronger colour keeps its hue in
+  shadow. Anyone can still pick a pale ribbon.
+- **The bow is about a quarter of a typical bouquet's width.** A first,
+  realistically small knot covered under ten character cells and couldn't
+  be seen.
 - **Variation is seeded by the layout's `variant`, not `obj`.** `obj` is the
   stem's index, so seeding from it would give two bouquets with the same
   entries identical roses whatever their seed. Seeding from the variant

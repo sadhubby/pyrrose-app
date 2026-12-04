@@ -28,6 +28,8 @@ const MIN_DOME = 0.45;
 const SINK = { flower: 0, filler: 0.08, greenery: 0.1 };
 /** Stems are cut level this far below the binding point. */
 const CUT_DEPTH = 1.0;
+/** Greenery stems end this far past the binding (foliage stems are short). */
+const GREENERY_TAIL = 0.3;
 /** Greenery ring: degrees beyond the dome rim. */
 const RING = [4, 22];
 /** Default head radii when the caller has no measured size. */
@@ -54,7 +56,8 @@ const bindingDepth = (domeRadius) => 0.5 + 0.3 * domeRadius;
  * @property {number} spin               roll about the axis, radians
  * @property {{ m: number[], t: number[] }} xf  recipe space → world
  * @property {number} bindDistance       head → binding point along the axis
- * @property {number} stemLength         head → cut plane along the axis
+ * @property {number} stemLength         head → cut plane along the axis; greenery
+ *   stems are short and end GREENERY_TAIL past the binding instead
  * @property {boolean} inDome            true for slots on the dome, false for the greenery ring
  *
  * @typedef {object} Layout
@@ -165,7 +168,9 @@ export function arrange(bouquet, { flowers, extras, sizes = () => undefined }) {
       spin,
       xf: { m: mat3Mul(alignY(up), rotY(spin)), t: [...it.head] },
       bindDistance: Math.hypot(...it.head),
-      stemLength: (it.head[1] + CUT_DEPTH) / up[1],
+      stemLength: it.kind === 'greenery'
+        ? Math.hypot(...it.head) + GREENERY_TAIL
+        : (it.head[1] + CUT_DEPTH) / up[1],
     };
   });
 
@@ -188,13 +193,15 @@ export function arrange(bouquet, { flowers, extras, sizes = () => undefined }) {
 function wrapFrame(placements, center, domeRadius, thetaMax) {
   const lean = (p) => Math.atan2(Math.hypot(p.up[0], p.up[2]), p.up[1]);
   const domeLean = Math.max(...placements.filter((p) => p.inDome).map(lean));
-  const allLean = Math.max(...placements.map(lean));
-  const topY = 0.7 * (center[1] + domeRadius * Math.cos(thetaMax));
+  // Only stems that reach the cut line decide how wide the skirt must be.
+  const longLean = Math.max(...placements.filter((p) => p.kind !== 'greenery').map(lean));
+  // Up to just under the rim heads, so the paper frames the bouquet.
+  const topY = 0.85 * (center[1] + domeRadius * Math.cos(thetaMax));
   const bottomY = -0.55;
   return {
-    waist: { y: 0, r: 0.1 },
+    waist: { y: 0, r: 0.13 },
     top: { y: topY, r: topY * Math.tan(domeLean) * 1.2 + 0.05 },
-    bottom: { y: bottomY, r: -bottomY * Math.tan(allLean) * 1.15 + 0.08 },
+    bottom: { y: bottomY, r: -bottomY * Math.tan(longLean) * 1.15 + 0.1 },
   };
 }
 
