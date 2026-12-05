@@ -1,7 +1,7 @@
 # Small known issues (fixes)
 
 Status: Complete
-Last updated: 2026-12-05
+Last updated: 2026-12-06
 
 ## Overview
 
@@ -122,6 +122,22 @@ Built on `fix/small-known-issues` (2026-12-05).
 - `npm audit`: 0 (was 4 moderate). The build and its 29-file precache list
   are identical; the built site reloads offline after one visit.
 - Tests: 508 passing.
+
+### Live check (2026-12-06, after PR #12)
+
+On the public site, each check in a fresh private browser:
+
+- Send step with the 30-stem bouquet at phone width: picture (1080×1080)
+  in 0.64 s with no freeze. With the worker path switched off, the page
+  still draws it (one 466 ms freeze, as expected).
+- Recipient page at 390 × 844: no note → panel 186 px; tapping a flower
+  shows the whole strip and the canvas doesn't move. With a song: no
+  Spotify request while the stems grow in, the first one as the assembly
+  ends (3.06 s); with reduced motion straight away; the player stays
+  152 px. Desktop panel unchanged (352 × 760).
+- Not repeated live: the share decisions (they need a stubbed share
+  sheet; checked locally). The refused-picture second tap stays on the
+  phone list in `TODO.txt`.
 
 ### Still open
 
