@@ -129,6 +129,9 @@ at detail 1.
   strip; the user picked taller sprays from screenshots of the lab sample
   and a mixed bouquet.
 
-### Still open
+### Live check (2026-12-05, after PR #10)
 
-- Checking it on the live site after the merge.
+On the public site: the creator adds "Pink cherry blossom" with pink, deep
+pink and white swatches; its link opens fresh, the spray rises above the
+roses, and tapping it shows "Pink cherry blossom — The beauty of fleeting
+moments".
