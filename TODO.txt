@@ -17,6 +17,14 @@ docs/architecture/small-known-issues.md.)
 [ ] On a phone: an app that refuses the shared picture shows "Tap share
       again to send just the link", and the second tap sends the link
 
+## More to build
+[ ] The planned extras Phase B left out (ascii-bouquet.md): ruscus
+      (greenery), waxflower and statice (filler); meanings checked against
+      Greenaway from the start
+[ ] Optional, from docs/guides/bouquet-research.md: more fillers
+      (chamomile, mini carnations, spray roses), leatherleaf greenery, and
+      the nosegay, pomander and arm sheaf shapes
+
 ## Later: backend (only when short links or emails from Pyrrose are wanted)
 [ ] Migration 0002 (spec jsonb, message, names, track id, sent_at) and the
       privacy fix: revoke anon select, read through get_bouquet(slug)

@@ -1,7 +1,7 @@
 # Pyrrose pivot: ASCII 3D bouquets (create → send → view)
 
 Status: In progress
-Last updated: 2026-12-05
+Last updated: 2026-12-06
 
 ## Context
 
@@ -138,12 +138,16 @@ The viewer stores only choices plus a `seed`. Positions are recomputed determini
 - a default `role` (focal, secondary or filler)
 
 There are 9 flowers: rose, tulip, peony, sunflower, lily, daisy, ranunculus, lavender and cherry blossom (added 2026-12-05, see [cherry-blossom.md](cherry-blossom.md)). `extras.json` holds:
-- greenery: eucalyptus, ruscus, fern
+- greenery: eucalyptus, fern
 - trailing: ivy, jasmine vine, amaranthus
-- filler: baby's breath, waxflower, statice
+- filler: baby's breath
 - wraps: kraft, tissue, none
 - ribbons: satin, twine
 - accents: pearls, brooch, charm
+
+Planned but not built yet (tracked in `TODO.txt`): ruscus (greenery), and
+waxflower and statice (filler). Phase B shipped without them (noticed
+2026-12-06).
 
 ---
 
