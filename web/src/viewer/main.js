@@ -13,7 +13,7 @@ import { decodeBouquet } from '../share/link.js';
 import { createAsciiView } from '../ui/asciiCanvas.js';
 import { describeBouquet } from '../creator/rules.js';
 import { cardTitle, hideCard, showCard } from './reveal.js';
-import { showNote } from './note.js';
+import { hasNote, loadPlayer, showNote } from './note.js';
 import { createStrip } from './strip.js';
 
 const catalogs = { flowers: catalog.flowers, extras: extrasCatalog.extras };
@@ -93,10 +93,14 @@ function openBouquet(scene, plan) {
   // The note takes its space now (invisible until 'bouquet'), so the canvas
   // doesn't shrink and the bouquet doesn't jump when it fades in.
   showNote($('note'), bouquet);
+  // With nothing to show beside it, phones give the bouquet more room.
+  if (hasNote(bouquet)) delete main.dataset.note;
+  else main.dataset.note = 'none';
 
   const finish = () => {
     stopAssembly();
     setState('bouquet');
+    loadPlayer($('note'), bouquet.song);
     strip.showHint();
     canvas.focus({ preventScroll: true });
   };

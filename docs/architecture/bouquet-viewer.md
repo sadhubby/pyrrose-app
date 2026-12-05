@@ -315,10 +315,9 @@ worst case, every object checked and whole, which the mode-0 rule avoids.
 - Two-finger moving on a real phone: the headless browser's emulated
   touches produced no pointer events, so it was checked with pointer events
   sent straight to the canvas.
-- A bouquet with no note leaves some empty space under it on phones (the
-  fixed panel height).
-- The Spotify player starts loading during the assembly, since the note is
-  filled in then.
+- (Fixed 2026-12-05, see [small-known-issues.md](small-known-issues.md):
+  a bouquet with no note gets a shorter fixed panel on phones, and the
+  Spotify player loads when the assembly ends, in space kept for it.)
 
 ## Left to the builder
 

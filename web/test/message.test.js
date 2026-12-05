@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AFTER_SHARE, EMAIL_HINT, mailtoHref, shareText } from '../src/share/message.js';
+import { AFTER_SHARE, EMAIL_HINT, mailtoHref, REFUSED_PICTURE, shareAction, shareText } from '../src/share/message.js';
 
 const title = 'A bouquet from Sam';
 const url = 'https://x.example/b/#1.abc-_def';
@@ -51,4 +51,17 @@ describe('copy', () => {
     expect(AFTER_SHARE).toBe("The link is copied too. If it didn't come through, paste it under the picture.");
     expect(EMAIL_HINT).toBe("Attach the saved picture if you'd like it in the email too.");
   });
+});
+
+describe('shareAction', () => {
+  const file = {};
+  it('waits for the link', () => expect(shareAction({ url: '', file, pictureFailed: false, refused: false })).toBe('wait'));
+  it('waits while the picture is drawing', () => expect(shareAction({ url: 'u', file: null, pictureFailed: false, refused: false })).toBe('wait'));
+  it('shares both when it can', () => expect(shareAction({ url: 'u', file, pictureFailed: false, refused: false })).toBe('both'));
+  it('shares the link alone when the picture failed', () => expect(shareAction({ url: 'u', file: null, pictureFailed: true, refused: false })).toBe('link'));
+  it('shares the link alone after an app refused the picture', () => expect(shareAction({ url: 'u', file, pictureFailed: false, refused: true })).toBe('link'));
+});
+
+it('says what to do after a refused picture', () => {
+  expect(REFUSED_PICTURE).toBe("That app didn't take the picture. Tap share again to send just the link.");
 });
