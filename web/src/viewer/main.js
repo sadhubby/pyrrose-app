@@ -54,7 +54,8 @@ function stopAssembly() {
   if (view) {
     view.setReveal(null);
     view.lock(false);
-    view.hold(false);
+    // A flower picked from the screen-reader list during the assembly stays held.
+    view.hold(strip.selected >= 0);
   }
 }
 

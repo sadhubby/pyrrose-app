@@ -260,7 +260,7 @@ export function createAsciiView(canvas, o) {
 
   // ---- input --------------------------------------------------------------------
 
-  /** @type {Map<number, { x: number, y: number, x0: number, y0: number }>} */
+  /** @type {Map<number, { x: number, y: number, x0: number, y0: number, button: number }>} */
   const pointers = new Map();
   let pinchStart = 0, pinchDistance = 0;
   let pinched = false; // two fingers touched during this gesture: not a tap
@@ -290,7 +290,7 @@ export function createAsciiView(canvas, o) {
 
   function onDown(e) {
     canvas.setPointerCapture(e.pointerId);
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, button: e.button });
     if (pointers.size > 1) pinched = true;
     if (pointers.size === 1) mousePan = e.pointerType === 'mouse' && (e.button === 2 || e.shiftKey);
     velYaw = velPitch = 0;
@@ -339,7 +339,8 @@ export function createAsciiView(canvas, o) {
   function onUp(e) {
     const p = pointers.get(e.pointerId);
     pointers.delete(e.pointerId);
-    const tap = p && !pinched && e.type === 'pointerup'
+    // Only the main button taps (touch and pen report 0 too); right-click is for moving.
+    const tap = p && p.button === 0 && !pinched && e.type === 'pointerup'
       && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < TAP_SLOP;
     if (pointers.size === 0) pinched = false;
     if (tap) report(o.onTap, e);
