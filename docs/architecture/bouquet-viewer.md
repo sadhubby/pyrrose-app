@@ -1,6 +1,6 @@
 # Recipient page (Phase E)
 
-Status: Draft
+Status: Complete
 Last updated: 2026-12-05
 
 ## Overview
@@ -240,6 +240,76 @@ The phase table in `ascii-bouquet.md` changes to:
 - **G: Ship**: GitHub Pages, PWA install, docs.
 - **Later: Backend**: Supabase, short links, email delivery, Turnstile;
   only when one of them is wanted.
+
+## As shipped
+
+Built on `feat/recipient-page-reveal-and-assembly` (2026-12-05). Where the
+code differs from the design above, this section wins.
+
+### The reveal contract, as built
+
+The design's `base / axis / len / level` became what the render loop needs,
+per object id:
+
+```js
+reveal = {
+  mode:  Uint8Array,   // 0 drawn whole, 1 grows along an axis, 2 grows out from a centre
+  vec:   Float32Array, // 3 per id: the unit axis (mode 1) or the centre (mode 2)
+  limit: Float32Array, // mode 1: draw where p·axis ≤ limit; mode 2: where |p − centre| ≤ limit
+}
+```
+
+- `limit` Infinity draws the whole object, -Infinity none. Without `reveal`
+  the grid is byte-identical to before (a test checks it).
+- `assemblyPlan(scene)` measures each object's range from its own points,
+  so "fully grown" is exactly the whole object.
+- **Vines grow out from their head** (mode 2): they hang below it, so
+  growing along the stem axis showed the dangling trail first.
+- **A fully grown object is mode 0**, so the renderer skips its check, and
+  the page drops the reveal once the assembly ends.
+
+### Timings
+
+| Part | Value |
+| :- | :- |
+| Stems, filler, greenery, vines together | 2.2 s (`GROW_SECONDS`) |
+| One object | at least 0.6 s; a lone stem takes the whole 2.2 s |
+| Wrap | 0.5 s, from 2.2 s |
+| Ribbon | 0.4 s, 0.4 s after the wrap starts |
+| Accents | 0.3 s each, 0.1 s apart |
+| 30-stem bouquet with wrap and ribbon | about 3.0 s in total |
+
+Easing is `1 − (1 − x)³` per object.
+
+Render cost (Node, 30 stems at detail 0.6, 140×46): 3.1 ms without a reveal,
+2.0 ms halfway through (half the points are skipped), and 4.5 ms in the
+worst case, every object checked and whole, which the mode-0 rule avoids.
+
+### Changes made while building, and why
+
+- **The note fills in before the assembly**, invisible until the end.
+  Filled in afterwards, it made the panel grow on phones, the canvas
+  shrink, and the bouquet jump smaller just as it finished.
+- **The panel under the bouquet has a fixed height on phones** (38dvh,
+  scrolling). The strip is shorter than the note and player, so selecting a
+  flower resized the canvas and moved the flower under the finger.
+- **Screen readers hear the selection** from a separate, always-present
+  live region ("Red rose ×3. Romantic love."): a live region that is itself
+  hidden and shown is announced unreliably.
+- **During the assembly** the view holds still and ignores drags; a tap
+  skips to the end. The card's text is also the page title.
+- `labelsUi`, the numbered legend and the modal card are gone from `b/`;
+  the lab keeps them.
+
+### Still open
+
+- Two-finger moving on a real phone: the headless browser's emulated
+  touches produced no pointer events, so it was checked with pointer events
+  sent straight to the canvas.
+- A bouquet with no note leaves some empty space under it on phones (the
+  fixed panel height).
+- The Spotify player starts loading during the assembly, since the note is
+  filled in then.
 
 ## Left to the builder
 

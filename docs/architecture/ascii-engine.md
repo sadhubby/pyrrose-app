@@ -137,6 +137,22 @@ different `obj`s in a bouquet give different petals.
 - `prefers-reduced-motion` turns off both coasting and auto-rotate.
 - `layout` exposes the cell size and origin, for HTML overlays (Phase C
   labels).
+- **Moving sideways** (Phase E): two-finger drag, or shift/right-drag,
+  shifts the orbit target in the screen plane (`panCamera`), clamped to the
+  scene bounds (`clampTarget`) so part of the bouquet always stays in view.
+- `hold(on)` stops auto-rotate and coasting; `lock(on)` ignores drags,
+  pinch and the wheel but still reports taps; `setLabels(groups, { draw:
+  false })` keeps tap and highlight without drawing labels; `setReveal`
+  passes the assembly's partial reveal to `render`.
+
+### Partial reveal (`render(…, { reveal })`)
+
+Draws objects only partly, for the recipient page's assembly. Per object id:
+mode 0 draws it whole, mode 1 draws points with `p·axis ≤ limit`, mode 2
+points within `limit` of a centre. Without `reveal`, rendering is unchanged
+(byte-identical grids). The timeline that fills it is
+`bouquet/assemble.js`; the contract is in
+[bouquet-viewer.md](bouquet-viewer.md).
 
 ### Performance (Node 24, this dev machine, `ss` = 2)
 
