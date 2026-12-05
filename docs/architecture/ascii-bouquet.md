@@ -13,6 +13,8 @@ Pyrrose today: a Flutter app (`app/`) renders single flowers with `flutter_scene
 - The recipient opens a web page showing the bouquet as **live 3D ASCII art**. They can orbit it, and the characters re-render as it turns.
 - **Leader lines** run from flowers to labels showing each flower's name and meaning.
 
+> Changed since (Phases D–F): the bouquet travels as a link the sender shares, or emails from their own mail app, and the recipient taps a flower for its meaning instead of reading leader lines (those stay in the lab). Pyrrose itself sends no email until the backend ("Later").
+
 **Decisions made (2026-12-04):**
 - **Creator is a web app / PWA.** It shares one JS codebase with the viewer, works on phones and installs to the home screen. The Flutter app retires.
 - **Flowers are parametric and ASCII-native.** Each flower is a small math recipe, sampled to points and rasterised into a character grid with a depth buffer (the "donut.c" technique). There is no WebGL, three.js, glTF or flutter_scene. Because the engine needs no DOM, the same code also renders the email snapshot.
@@ -135,7 +137,7 @@ The viewer stores only choices plus a `seed`. Positions are recomputed determini
 - `colors[]`, each with an optional colour-specific meaning (rose: red = love, white = innocence, yellow = friendship)
 - a default `role` (focal, secondary or filler)
 
-There are 8 v1 flowers: rose, tulip, peony, sunflower, lily, daisy, ranunculus and lavender. `extras.json` holds:
+There are 9 flowers: rose, tulip, peony, sunflower, lily, daisy, ranunculus, lavender and cherry blossom (added 2026-12-05, see [cherry-blossom.md](cherry-blossom.md)). `extras.json` holds:
 - greenery: eucalyptus, ruscus, fern
 - trailing: ivy, jasmine vine, amaranthus
 - filler: baby's breath, waxflower, statice
@@ -181,6 +183,7 @@ below about 0.1 was invisible (under one character). Shipped values:
 | ranunculus | 0.14 | 12° |
 | lily | 0.1 | 14° |
 | lavender | 0.12 | 6° |
+| cherry blossom | 0.08 | 6° |
 
 The sunflower first had a 35° nod. That turned its face sideways in a
 bouquet, so only the back of the head showed.
@@ -229,20 +232,25 @@ The live ASCII preview stays pinned at the top while the sender works through th
 5. **Note and song:**
    - to, from and a message of up to about 500 characters
    - a pasted Spotify track link, shown as a live embed preview
-6. **Send:**
-   - recipient email, plus a Turnstile captcha, then "Send"
-   - or "Copy link" or the Web Share API, with no email
+6. **Send** (as built in Phases D and F): a picture of the bouquet, then
+   - on phones: "share" (the picture and the link together), "copy link", "Email it" and "open it"
+   - on computers: "copy link", "save picture", "Email it" and "open it"
+   - "Email it" opens the sender's own mail app; Pyrrose sends no email itself (that waits for the backend, "Later")
 
 Drafts autosave to `localStorage`. `vite-plugin-pwa` adds the manifest and service worker so the creator can be installed. If a store app is wanted later, Capacitor can wrap the same build.
 
-## Recipient viewer (`/b/?s=<slug>`)
+## Recipient viewer (`/b/#1.<data>`)
 
-1. **Reveal card:** "A bouquet from Sam". Tapping it unwraps the bouquet, which assembles stem by stem.
-2. **Bouquet:** the orbitable ASCII bouquet with leader lines. Tapping a flower opens an info card with name, scientific name, meaning and colour meaning.
+As built in Phase E ([bouquet-viewer.md](bouquet-viewer.md)); the link carries the whole bouquet.
+
+1. **Reveal card:** "A bouquet from Sam" (or "A bouquet for you"). Tapping it unwraps the bouquet, and the stems grow in one by one.
+2. **Bouquet:** the orbitable ASCII bouquet, which can also be moved sideways. Tapping a flower opens a strip with its name, scientific name and meaning ("3 yellow tulips" / "Yellow tulips signify cheerful thoughts. Tulips in general represent perfect love."). There are no leader lines on this page; those stay in the lab.
 3. **Below the bouquet:**
-   - the message
+   - the note
    - a Spotify embed (`https://open.spotify.com/embed/track/<id>`)
-   - "copy as text"
+   - a link to make your own bouquet
+
+Reduced motion skips the growing in and the idle turn.
 
 ---
 
@@ -271,6 +279,9 @@ Drafts autosave to `localStorage`. `vite-plugin-pwa` adds the manifest and servi
 ---
 
 ## Repo migration
+
+Done 2026-12-05 (Phase G): the old project is removed and kept under the tag `pre-ascii-pivot`.
+
 
 1. Tag `pre-ascii-pivot` so the Flutter and 3D work can be recovered.
 2. Rename `viewer/` → `web/` and add Vite, Vitest and `vite-plugin-pwa`. three.js and the CDN import map go away.
@@ -310,7 +321,7 @@ Drafts autosave to `localStorage`. `vite-plugin-pwa` adds the manifest and servi
   - `labels.js`: no two labels share a row band; hysteresis holds.
   - Spotify link parsing: `open.spotify.com/track/…`, `?si=` query, `spotify:track:` URIs, and rejecting album and playlist links.
 - **Edge function:** `supabase functions serve` plus `deno test` for validation, rate limits and an email HTML snapshot. Then a manual send to your own inbox, checked in Gmail and Apple Mail to confirm the `<pre>` colours survive.
-- **End to end:** use `npm run dev` and the Playwright MCP to drive the creator. Pick flowers, add ivy, a ribbon and a song, then copy the link, open `/b/?s=…`, drag to orbit, tap a flower, and check the info card and leader labels. Take screenshots at desktop and phone widths.
+- **End to end:** use `npm run dev` and the Playwright MCP to drive the creator. Pick flowers, add ivy, a ribbon and a song, then copy the link, open the `/b/#1.…` link in a fresh browser, open the card, drag to orbit, and tap a flower to check the strip's name and meaning. Take screenshots at desktop and phone widths.
 - **Performance:** frame time in the DevTools performance panel with a 30-stem bouquet on a throttled phone profile (target under 16 ms/frame).
 - **Privacy:** a plain anon `select * from bouquets` with the anon key returns nothing, while `get_bouquet('<slug>')` returns one row.
 

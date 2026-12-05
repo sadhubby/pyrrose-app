@@ -80,6 +80,14 @@ describe.each(catalog.flowers)('$name recipe', (entry) => {
   });
 });
 
+it('grows the cherry blossom spray up from its origin and spreads it out', () => {
+  const entry = catalog.flowers.find((f) => f.id === 'cherry-blossom');
+  const { cloud } = buildFlower(entry);
+  const spray = computeBounds(cloud, (p) => p === PART.petal);
+  expect(spray.max[1]).toBeGreaterThan(0.35);
+  expect(Math.max(spray.size[0], spray.size[2])).toBeGreaterThan(0.3);
+});
+
 it('rejects unknown recipes', () => {
   expect(() => buildFlower({ id: 'x', name: 'X', recipe: 'nope', colors: [{ id: 'a', hex: '#000000' }] }))
     .toThrow(/unknown recipe/);

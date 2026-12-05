@@ -115,6 +115,17 @@ export const PRESETS = [
     },
   },
   {
+    id: 'cherry',
+    name: 'Cherry branches',
+    bouquet: {
+      seed: 3301,
+      shape: 'round',
+      stems: [{ flower: 'cherry-blossom', color: 'pink', count: 5 }, { flower: 'cherry-blossom', color: 'deep pink', count: 2 }],
+      wrap: { id: 'none' },
+      ribbon: { id: 'satin', color: '#f6e7ea', style: 'tails' },
+    },
+  },
+  {
     id: 'mixed',
     name: 'Mixed (30 stems)',
     bouquet: {

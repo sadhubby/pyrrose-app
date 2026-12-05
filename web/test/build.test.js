@@ -6,7 +6,7 @@ import { validateBouquet } from '../src/bouquet/schema.js';
 import { POINT_BUDGET } from '../src/engine/detail.js';
 import { appendCloud, createCloud, pushPoint } from '../src/engine/sample.js';
 import { createGrid, RAMPS, render } from '../src/engine/raster.js';
-import { createCamera } from '../src/engine/math.js';
+import { createCamera, DEG } from '../src/engine/math.js';
 import { toText } from '../src/engine/export.js';
 import { PART } from '../src/flowers/parts.js';
 import { PRESETS } from '../src/lab/presets.js';
@@ -228,5 +228,59 @@ describe('accents', () => {
     const built = buildBouquet(withAccents({ id: 'kraft' }), catalogs, { detail: 0.5 });
     expect(built.palette.length).toBeGreaterThan(plain.palette.length);
     for (let i = 0; i < built.cloud.n; i++) expect(built.palette[built.cloud.pal[i]]).toBeTruthy();
+  });
+});
+
+describe('cherry blossom', () => {
+  const cherry = (extra = {}) => valid({
+    seed: 21,
+    stems: [{ flower: 'cherry-blossom', color: 'pink', count: 5 }, { flower: 'cherry-blossom', color: 'deep pink', count: 2 }],
+    wrap: { id: 'none' }, ribbon: { id: 'satin', style: 'tails' },
+    ...(extra.shape === 'cascade' ? { trailing: [{ id: 'ivy' }] } : {}),
+    ...extra,
+  });
+
+  it.each(['round', 'posy', 'cascade', 'biedermeier'])('builds a cherry-only %s bouquet, every stem tied at the binding', (shape) => {
+    const { cloud, layout, objects } = buildBouquet(cherry({ shape }), catalogs, { detail: 1 });
+    const flowers = new Set(objects.filter((o) => o.kind === 'flower').map((o) => o.obj));
+    expect(flowers.size).toBe(7);
+    for (const p of layout.placements.filter((q) => flowers.has(q.obj))) {
+      let n = 0;
+      for (let i = 0; i < cloud.n; i++) {
+        if (cloud.obj[i] !== p.obj || cloud.part[i] !== PART.stem) continue;
+        if (Math.abs(cloud.pos[i * 3 + 1]) > 0.01) continue;
+        expect(Math.hypot(cloud.pos[i * 3], cloud.pos[i * 3 + 2]), `obj ${p.obj}`).toBeLessThan(0.07);
+        n++;
+      }
+      expect(n, `obj ${p.obj}`).toBeGreaterThan(0);
+    }
+  });
+
+  it('bends each spray back up toward the sky, even from the rim of a mixed bouquet', () => {
+    const b = valid({ seed: 515, stems: [{ flower: 'rose', color: 'red', count: 5 }, { flower: 'cherry-blossom', color: 'pink', count: 4 }] });
+    const { cloud, layout, objects } = buildBouquet(b, catalogs, { detail: 0.5 });
+    const cherries = objects.filter((o) => o.id === 'cherry-blossom').map((o) => o.obj);
+    expect(cherries).toHaveLength(4);
+    for (const obj of cherries) {
+      const head = layout.placements.find((q) => q.obj === obj).xf.t;
+      const c = [0, 0, 0];
+      let n = 0;
+      for (let i = 0; i < cloud.n; i++) {
+        if (cloud.obj[i] !== obj || cloud.part[i] !== PART.petal) continue;
+        for (let a = 0; a < 3; a++) c[a] += cloud.pos[i * 3 + a] - head[a];
+        n++;
+      }
+      const lean = Math.acos(c[1] / Math.hypot(...c)) / DEG;
+      expect(lean, `obj ${obj}`).toBeLessThan(30);
+    }
+  });
+
+  it('keeps all three cherry colours plus every other flower within the palette', () => {
+    const stems = [
+      ...['pink', 'deep pink', 'white'].map((color) => ({ flower: 'cherry-blossom', color, count: 1 })),
+      ...flowerCatalog.flowers.filter((f) => f.id !== 'cherry-blossom').map((f) => ({ flower: f.id, color: f.colors[0].id, count: 1 })),
+    ];
+    const { cloud, palette } = buildBouquet(valid({ seed: 3, stems }), catalogs, { detail: 0.5 });
+    for (let i = 0; i < cloud.n; i++) expect(palette[cloud.pal[i]]).toBeTruthy();
   });
 });

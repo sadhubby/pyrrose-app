@@ -185,6 +185,7 @@ export function naturalStem({ top, bottom, radius, rng, wobble = 0.07, nod = 0, 
  * @property {number} [length]       head → stem end, along the stem
  * @property {number} [bindAt]       head → binding point; bends stop and leaves are stripped below it
  * @property {number} [wobbleScale]  multiplies stem.wobble
+ * @property {number[]} [up]        in a bouquet, the sky's direction in the recipe's space
  */
 
 /** Length of a lone flower's stem; catalog wobble values are for this. */

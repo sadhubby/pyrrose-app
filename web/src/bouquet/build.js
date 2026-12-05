@@ -131,9 +131,13 @@ export function buildBouquet(bouquet, catalogs, { detail = 1 } = {}) {
 }
 
 function stemCloud(entry, recipe, p, layout, detail) {
+  // Which way the sky is in the recipe's own space: the row of the placement's
+  // rotation that gives world y. Sprays (cherry blossom) bend toward it.
+  const up = [p.xf.m[3], p.xf.m[4], p.xf.m[5]];
   const key = [
     entry.id, detail, p.variant, p.stemLength.toFixed(4), p.bindDistance.toFixed(4), layout.wobbleScale,
     p.trail?.toFixed(4) ?? '', p.reach?.toFixed(4) ?? '', p.down?.map((v) => v.toFixed(4)).join(',') ?? '',
+    up.map((v) => v.toFixed(4)).join(','),
   ].join('|');
   let cloud = stemCache.get(key);
   if (!cloud) {
@@ -146,6 +150,7 @@ function stemCloud(entry, recipe, p, layout, detail) {
       length: p.stemLength,
       bindAt: p.bindDistance,
       wobbleScale: layout.wobbleScale,
+      up,
       ...(p.down && { down: p.down, trail: p.trail, reach: p.reach }),
     });
     if (stemCache.size >= STEM_CACHE_MAX) stemCache.delete(stemCache.keys().next().value);

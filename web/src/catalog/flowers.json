@@ -127,6 +127,22 @@
         { "id": "purple", "hex": "#9a7fd0" },
         { "id": "deep", "hex": "#7a5bc0" }
       ]
+    },
+    {
+      "id": "cherry-blossom",
+      "name": "Cherry blossom",
+      "scientificName": "Prunus serrulata",
+      "meaning": "The beauty of fleeting moments",
+      "accent": "#f4a0bf",
+      "recipe": "cherryBlossom",
+      "role": "secondary",
+      "headRadius": 0.3,
+      "stem": { "wobble": 0.08, "nod": 6 },
+      "colors": [
+        { "id": "pink", "hex": "#f4a0bf" },
+        { "id": "deep pink", "hex": "#e8709c" },
+        { "id": "white", "hex": "#f6e2e9" }
+      ]
     }
   ]
 }

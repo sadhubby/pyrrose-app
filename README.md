@@ -69,7 +69,7 @@ from `SITE_URL`; it sets the page path and the link-preview picture.
 | Phase | | Status |
 | :- | :- | :- |
 | A, A2 | ASCII engine and quality pass | done |
-| B | Bouquets: 8 flowers, 4 shapes, extras | done |
+| B | Bouquets: 8 flowers, 4 shapes, extras (cherry blossom made 9) | done |
 | C | Labels and the info card (lab) | done |
 | D | Creator PWA and the share link | done |
 | E | Recipient page | done |
