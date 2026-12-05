@@ -65,6 +65,11 @@ describe('describeGroup', () => {
     expect(describe1(babysBreath, 4).sentence).toBe("Baby's breath signifies everlasting love.");
   });
 
+  it('names cherry blossoms by their colour and gives their meaning', () => {
+    const cherry = { kind: 'flower', id: 'cherry-blossom', name: 'Cherry blossom', colorId: 'deep pink', meaning: 'The beauty of fleeting moments' };
+    expect(describe1(cherry, 3)).toEqual({ title: '3 deep pink cherry blossoms', sentence: 'Cherry blossoms signify the beauty of fleeting moments.' });
+  });
+
   it('describes greenery and vines too', () => {
     expect(describe1(fern, 2).sentence).toBe('Ferns signify sincerity.');
     expect(describe1(jasmine, 3).sentence).toBe('Jasmine vines signify amiability.');

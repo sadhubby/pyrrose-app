@@ -1,5 +1,69 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`Cherry blossom recipe > renders the expected ASCII (front view) 1`] = `
+"
+                                       ._#
+                                        #$
+                                      .$$#_##$,
+                                   ,  '##!$$""\`
+                                 /!#$_,\\*##|
+                                 "#$#$$ $
+                                    ' "\\/
+                                       ||
+                                       /|
+                                       $|
+                                       $|
+                                       $|
+                                       $|
+                                       $|
+                                       $|
+                                       $|
+                                       $|
+                                       $\`
+                                       $
+                                      |#
+                                      |#
+                                      |#
+                                      |#
+                                      ||
+                                      *|
+                                      $|
+                                      $|
+"
+`;
+
+exports[`Cherry blossom recipe > renders the expected ASCII (three-quarter view) 1`] = `
+"
+                                        __,
+                                        $!\`
+                                      ./## ___=\\,
+                                      |!#$ $#$$*|
+                               .$$*___/**!$""\`
+                               "\\$!!!#/$#""
+                                 """\`'"*!
+                                       ||
+                                       *|
+                                       #|
+                                       #|
+                                       !|
+                                       !|
+                                       !|
+                                       ||
+                                       /|
+                                       !|
+                                       !|
+                                       !|
+                                       !|
+                                       #|
+                                       #|
+                                       #|
+                                       #|
+                                       #|
+                                       #|
+                                       #|
+"
+`;
+
 exports[`Daisy recipe > renders the expected ASCII (front view) 1`] = `
 "
                            '\\_/==__
