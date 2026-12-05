@@ -1,6 +1,6 @@
 # Putting Pyrrose online (Phase G)
 
-Status: Complete (live check pending)
+Status: Complete
 Last updated: 2026-12-05
 
 ## Overview
@@ -116,9 +116,21 @@ Built on `feat/ship-to-github-pages` (2026-12-05).
   tests passing, and a build whose `og:image` is
   `https://sadhubby.github.io/pyrrose-app/card.png`.
 
+### Live check (2026-12-05, after PRs #9 and #10)
+
+- Both deploys succeeded (build, then deploy).
+- All four pages, `card.png`, the manifest and the service worker return
+  200; `/b/` carries the real `og:url` and `og:image`.
+- The full flow in a fresh private browser: make a bouquet on `/create/`
+  at phone width, see the send step's 1080×1080 picture, copy the link,
+  open it as `/pyrrose-app/b#…` (no slash): GitHub redirects to `/b/`, the
+  card shows, the stems grow in, and tapping a flower opens its strip. No
+  console errors or failed requests.
+
 ### Still open
 
-- The first real run after the merge, then the live check: the full flow
-  on the public address, `/pyrrose-app/b#…` without the slash, the preview
-  tags and `card.png`.
-- The user's phone checks (listed in `TODO.txt`).
+- The user's phone checks (listed in `TODO.txt`): install, share to
+  iMessage or WhatsApp, the clipboard after sharing, "Email it", the
+  preview card in a chat.
+- The recipient page at phone width on the live site (checked locally in
+  Phase E, not live).
