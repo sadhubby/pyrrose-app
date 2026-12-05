@@ -127,7 +127,7 @@ dot to jump to a step already visited), and next.
      remove button
    - the meaning under it: the colour's meaning when it has one, otherwise
      the flower's ("Red rose · romantic love")
-   - "Add a flower" opens a list of all 8 flowers with their meanings.
+   - "Add a flower" opens a list of every flower in the catalog with its meaning.
    - Steppers stop at 12 per entry and 30 stems in total, and say so.
    - A soft hint from the research rule of thumb (1–3 focal flowers, about
      twice as many secondary, filler about 3× focal). It never blocks.

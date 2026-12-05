@@ -1,6 +1,6 @@
 # Adding a flower recipe
 
-Last updated: 2026-12-04
+Last updated: 2026-12-05
 
 A recipe is a function that adds a flower's points to a cloud, plus a function
 that maps the chosen petal colour to a palette. The rose
@@ -104,6 +104,15 @@ Shape tips:
   origin, with the stem running up inside it. The layout puts the origin on
   the dome, so a spike hanging down from it disappears among the other
   blooms. Real lavender stands above them.
+- **Branching sprays** (cherry blossom): grow the spray up from the
+  origin like a spike, with a main twig, side twigs that fork off it and
+  droop toward their tips (`twigCurve`), and clusters of small blossoms on
+  short stalks. Tag twigs `PART.stem` but end each one with buds, so the
+  petals stay above it. Twigs under about 0.012 radius vanish in ASCII.
+  On a bouquet's rim a spray leans out with its slot and gets lost; read
+  the `up` option (the sky's direction in recipe space, passed in a bouquet
+  only) and turn the spray toward it, as `cherryBlossom.js` does with
+  `RISE`. Other recipes ignore `up`.
 - Tiny repeated parts (buds) hit the minimum samples per part, so their
   point count stops halving with detail. Sample them with a higher detail
   factor (lavender uses 2×) so lower detail still saves points.
