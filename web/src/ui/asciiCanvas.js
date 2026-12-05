@@ -1,8 +1,10 @@
 // Browser view for the ASCII engine: fits a character grid to a <canvas>,
-// draws coloured runs, and turns pointer/touch/wheel input into an orbit.
+// draws coloured runs, and turns pointer/touch/wheel input into an orbit
+// (one finger or mouse drag turns, two fingers or shift/right-drag move it
+// sideways, pinch or wheel zooms).
 // With label groups set, it also lays out and draws labels each frame,
 // dims everything outside a highlighted group, and reports taps.
-import { clampCamera, frameDistance, makeView, unprojectCell } from '../engine/math.js';
+import { clampCamera, clampTarget, frameDistance, makeView, panCamera, unprojectCell } from '../engine/math.js';
 import { requiredDetail } from '../engine/detail.js';
 import {
   buildDimCss, buildOverlayCss, buildPaletteCss, cellCss, charAt, createGrid, hitTest, RAMPS, render,
@@ -72,7 +74,14 @@ export function createAsciiView(canvas, o) {
   let highlightObjs = null;
   /** @type {import('../engine/labels.js').Overlay | null} */
   let overlay = null;
-  const gutters = () => groups !== null && grid.W >= DESKTOP_MIN_COLS;
+  /** false: groups are hit-tested and highlighted but no labels are drawn. */
+  let drawLabels = true;
+  const gutters = () => groups !== null && drawLabels && grid.W >= DESKTOP_MIN_COLS;
+
+  /** @type {import('../engine/raster.js').Reveal | null} the assembly's partial reveal */
+  let reveal = null;
+  let held = false;   // no auto-rotate or inertia (a flower is selected, or assembling)
+  let locked = false; // ignore orbit, zoom and moving; taps still report
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let grid = createGrid(1, 1);
@@ -136,8 +145,8 @@ export function createAsciiView(canvas, o) {
 
   function draw() {
     const t0 = performance.now();
-    render(cloud, camera, grid, renderOptions);
-    overlay = groups ? layoutLabels(grid, camera, groups, labelState, { highlight }) : null;
+    render(cloud, camera, grid, reveal ? { ...renderOptions, reveal } : renderOptions);
+    overlay = groups && drawLabels ? layoutLabels(grid, camera, groups, labelState, { highlight }) : null;
     const t1 = performance.now();
 
     ctx.fillStyle = BACKGROUND;
@@ -227,7 +236,7 @@ export function createAsciiView(canvas, o) {
     lastFrame = now;
     stats.fps += (1 / Math.max(dt, 1e-3) - stats.fps) * 0.1;
 
-    const still = reducedMotion.matches || o.still;
+    const still = reducedMotion.matches || o.still || held;
     if (pointers.size === 0 && !still) {
       if (Math.abs(velYaw) > 0.01 || Math.abs(velPitch) > 0.01) {
         camera.yaw += velYaw * dt;
@@ -255,6 +264,7 @@ export function createAsciiView(canvas, o) {
   const pointers = new Map();
   let pinchStart = 0, pinchDistance = 0;
   let pinched = false; // two fingers touched during this gesture: not a tap
+  let mousePan = false; // this mouse drag moves the bouquet (right button or shift)
 
   /** Label group under a cell: a label or line first, then a flower. */
   const groupAt = (col, row) => {
@@ -282,6 +292,7 @@ export function createAsciiView(canvas, o) {
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
     if (pointers.size > 1) pinched = true;
+    if (pointers.size === 1) mousePan = e.pointerType === 'mouse' && (e.button === 2 || e.shiftKey);
     velYaw = velPitch = 0;
     lastInput = performance.now();
     if (pointers.size === 2) {
@@ -302,7 +313,10 @@ export function createAsciiView(canvas, o) {
     p.y = e.clientY;
     const now = performance.now();
     lastInput = now;
-    if (pointers.size === 1) {
+    if (locked) return;
+    if (pointers.size === 1 && mousePan) {
+      moveBy(dx, dy);
+    } else if (pointers.size === 1) {
       const dYaw = -dx * ORBIT_SPEED, dPitch = dy * ORBIT_SPEED;
       camera.yaw += dYaw;
       camera.pitch += dPitch;
@@ -313,6 +327,8 @@ export function createAsciiView(canvas, o) {
       velPitch = clampSpin(velPitch + (dPitch / dt - velPitch) * k);
       lastMove = now;
     } else if (pointers.size === 2 && pinchStart > 0) {
+      // Two fingers: the midpoint moves the bouquet, the span zooms.
+      moveBy(dx / 2, dy / 2);
       const [a, b] = [...pointers.values()];
       zoomAt(pinchDistance * (pinchStart / Math.max(1, pinchSpan())), (a.x + b.x) / 2, (a.y + b.y) / 2);
     }
@@ -360,8 +376,16 @@ export function createAsciiView(canvas, o) {
     dirty = true;
   }
 
+  /** Moves the bouquet with the pointer by (dx, dy) CSS px, keeping part of it in view. */
+  function moveBy(dx, dy) {
+    panCamera(camera, dx / cssH, dy / cssH);
+    clampTarget(camera, bounds);
+    dirty = true;
+  }
+
   function onWheel(e) {
     e.preventDefault();
+    if (locked) return;
     zoomAt(camera.distance * Math.exp(e.deltaY * 0.001), e.clientX, e.clientY);
   }
 
@@ -374,6 +398,7 @@ export function createAsciiView(canvas, o) {
   canvas.addEventListener('pointercancel', onUp);
   canvas.addEventListener('pointerleave', (e) => { if (!pointers.has(e.pointerId)) o.onHover?.(null, -1); });
   canvas.addEventListener('wheel', onWheel, { passive: false });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault()); // right-drag moves
 
   const resizeObserver = new ResizeObserver(fit);
   resizeObserver.observe(canvas);
@@ -414,10 +439,13 @@ export function createAsciiView(canvas, o) {
     },
     /**
      * Label groups to lay out each frame (from groupObjects), or null for no
-     * labels. Clears the highlight and the carried label state.
+     * labels. Clears the highlight and the carried label state. With
+     * `draw: false` the groups are only hit-tested and highlighted: no labels,
+     * no gutters (the recipient page).
      * @param {import('../bouquet/groups.js').LabelGroup[] | null} next
      */
-    setLabels(next) {
+    setLabels(next, { draw = true } = {}) {
+      drawLabels = draw;
       groups = next && next.length ? next : null;
       labelState = createLabelState(groups?.length ?? 0);
       groupOfObj = new Map((groups ?? []).flatMap((g) => g.objs.map((obj) => [obj, g.index])));
@@ -437,7 +465,23 @@ export function createAsciiView(canvas, o) {
     /** The overlay drawn last frame, or null. */
     get overlay() { return overlay; },
     /** 'gutters' on wide grids, 'markers' on narrow ones; null without labels. */
-    get labelMode() { return groups ? (gutters() ? 'gutters' : 'markers') : null; },
+    get labelMode() { return groups && drawLabels ? (gutters() ? 'gutters' : 'markers') : null; },
+    /** Draws objects only partly (the assembly), or whole with null. */
+    setReveal(next) {
+      reveal = next;
+      dirty = true;
+    },
+    /** While on: no auto-rotate or inertia. Turning resumes after the idle pause. */
+    hold(on) {
+      held = on;
+      velYaw = velPitch = 0;
+      lastInput = performance.now();
+    },
+    /** While on: dragging, pinching, the wheel and moving do nothing; taps still report. */
+    lock(on) {
+      locked = on;
+      velYaw = velPitch = 0;
+    },
     /** Re-renders on the next frame (e.g. after changing the camera). */
     invalidate() { dirty = true; },
     toText: () => toText(grid, ramp, { overlay }),

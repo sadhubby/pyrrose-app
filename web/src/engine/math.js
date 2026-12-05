@@ -168,6 +168,30 @@ export function frameDistance(bounds, fov, viewAspect, margin = 1.08) {
 }
 
 /**
+ * Moves the bouquet sideways on screen by shifting the orbit target in the
+ * view plane. dx, dy are fractions of the view height: positive dx moves the
+ * bouquet right, positive dy moves it down. Angles and distance don't change.
+ * @param {Camera} camera mutated and returned
+ */
+export function panCamera(camera, dx, dy) {
+  const { right, up } = makeView(camera);
+  const h = 2 * camera.distance * Math.tan(camera.fov / 2);
+  for (let a = 0; a < 3; a++) camera.target[a] += (-right[a] * dx + up[a] * dy) * h;
+  return camera;
+}
+
+/**
+ * Keeps the orbit target inside a box, so part of the bouquet always stays
+ * in view however far it is moved.
+ * @param {Camera} camera mutated and returned
+ * @param {{ min: number[], max: number[] }} bounds
+ */
+export function clampTarget(camera, bounds) {
+  for (let a = 0; a < 3; a++) camera.target[a] = clamp(camera.target[a], bounds.min[a], bounds.max[a]);
+  return camera;
+}
+
+/**
  * Inverse of projectToCell: the world point drawn at fractional grid
  * coordinates (col, row) with depth 1/invZ (as stored in a render grid).
  * @param {View} view @returns {Vec3}
