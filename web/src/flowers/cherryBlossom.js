@@ -14,10 +14,11 @@ import { PART, naturalStem, placement, ringSteps, sheet, stemWobble, steps } fro
 /** Palette indices used by this recipe. */
 export const PAL = Object.freeze({ petal: 1, sepal: 3, stem: 4, leaf: 5, centre: 6, bud: 7, stamen: 8, twig: 9 });
 
-const TWIG = 0.5; // main twig, from the origin up to its tip
-const TWIG_RADIUS = 0.009;
+const TWIG = 1.35; // main twig, from the origin up to its tip
+const TWIG_RADIUS = 0.014;
 const RADIUS = 0.016; // the woody stem below
 const PETAL = 0.042;
+const RISE = 0.9; // how far a spray in a bouquet turns from its slot toward the sky
 const NOTCH = 0.22; // how deep the notch at each petal tip is, as a share of its length
 
 /** @param {number[]} petalRgb */
@@ -62,7 +63,7 @@ function facing(dir, at) {
 
 /** @param {import('../engine/sample.js').Cloud} cloud @param {import('./parts.js').RecipeOptions} [o] */
 export function buildCherryBlossom(cloud, {
-  detail = 1, obj = 0, variant = obj, stem: stemOpts = {}, length = 3, bindAt, wobbleScale = 1,
+  detail = 1, obj = 0, variant = obj, stem: stemOpts = {}, length = 3, bindAt, wobbleScale = 1, up,
 } = {}) {
   const rng = createRng(`cherryBlossom:${variant}`);
   const fine = detail * 2; // small parts sample finer, so lower detail still saves points
@@ -114,16 +115,16 @@ export function buildCherryBlossom(cloud, {
 
   // The main twig leans a little and arches; side twigs fork off it.
   const lean = rng.range(0, Math.PI * 2);
-  const mainDir = normalize([Math.sin(lean) * 0.18, 1, Math.cos(lean) * 0.18]);
+  const mainDir = normalize([Math.sin(lean) * 0.12, 1, Math.cos(lean) * 0.12]);
   const twigs = [{ curve: twigCurve([0, 0, 0], mainDir, TWIG * (1 + rng.jitter(0.08)), 0.06), len: TWIG, out: [0, 0, 0], main: true }];
   const sides = rng.int(2, 3);
   for (let i = 0; i < sides; i++) {
-    const at = twigs[0].curve(0.28 + i * 0.2 + rng.jitter(0.05));
+    const at = twigs[0].curve(0.42 + i * 0.14 + rng.jitter(0.04));
     const yaw = lean + Math.PI + (i * 2 * Math.PI) / sides + rng.jitter(0.35); // spread round the main twig
     const out = [Math.sin(yaw), 0, Math.cos(yaw)];
-    const dir = normalize(add(scale(out, 0.85 + rng.jitter(0.15)), [0, 0.9, 0]));
-    const len = 0.27 * (1 + rng.jitter(0.15));
-    twigs.push({ curve: twigCurve(at, dir, len, 0.25 + rng.jitter(0.08)), len, out, main: false });
+    const dir = normalize(add(scale(out, 0.75 + rng.jitter(0.15)), [0, 1, 0]));
+    const len = 0.5 * (1 + rng.jitter(0.15));
+    twigs.push({ curve: twigCurve(at, dir, len, 0.28 + rng.jitter(0.08)), len, out, main: false });
   }
 
   for (const t of twigs) {
@@ -131,11 +132,11 @@ export function buildCherryBlossom(cloud, {
     const tip = t.curve(1);
     const tipDir = normalize(add(t.curve(1), scale(t.curve(0.95), -1)));
     // Clusters along the outer part of the twig, buds at its tip.
-    const along = t.main ? [0.55, 0.75, 0.9] : [0.45, 0.7, 0.9];
+    const along = t.main ? [0.55, 0.66, 0.76, 0.85, 0.93] : [0.38, 0.56, 0.74, 0.9];
     for (const u of along) {
       const at = t.curve(u + rng.jitter(0.04));
       const out = t.main ? [Math.sin(rng.range(0, 6.3)), 0, Math.cos(rng.range(0, 6.3))] : t.out;
-      cluster(at, out, rng.int(2, 4), 0.18);
+      cluster(at, out, rng.int(2, 3), 0.2);
     }
     bud(tip, add(tipDir, [0, 0.4, 0]));
     if (rng.next() < 0.7) bud(tip, add(tipDir, [rng.jitter(0.6), 0.5, rng.jitter(0.6)]));
@@ -143,6 +144,9 @@ export function buildCherryBlossom(cloud, {
     if (!t.main || rng.next() < 0.5) leaf(t.curve(0.82 + rng.jitter(0.05)), add(scale(tipDir, 0.6), add(t.out, [0, 0.3, 0])));
   }
   const headEnd = cloud.n;
+  // In a bouquet, a spray on the rim would lean out with its slot; real
+  // cherry branches rise, so turn the spray most of the way back to the sky.
+  if (up) transformRange(cloud, 0, headEnd, { m: alignY(normalize(add(scale([0, 1, 0], 1 - RISE), scale(up, RISE)))), t: [0, 0, 0] });
 
   // The woody stem runs from just inside the spray down to the cut.
   const top = 0.04;

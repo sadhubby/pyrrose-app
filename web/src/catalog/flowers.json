@@ -136,7 +136,7 @@
       "accent": "#f4a0bf",
       "recipe": "cherryBlossom",
       "role": "secondary",
-      "headRadius": 0.2,
+      "headRadius": 0.3,
       "stem": { "wobble": 0.08, "nod": 6 },
       "colors": [
         { "id": "pink", "hex": "#f4a0bf" },
