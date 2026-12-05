@@ -1,26 +1,69 @@
-/* Bare recipient page (Phase D). Phase F restyles it with the reveal. */
+/* Recipient page (Phase E): the reveal card, then the bouquet with the note
+   beside it (wide screens) or under it (phones). */
+
+/* ---- reveal card ---- */
+.card {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+.card[hidden] { display: none; }
+.card.opening { opacity: 0; transform: scale(1.04); pointer-events: none; }
+.card-inner { display: grid; gap: 18px; justify-items: center; max-width: 30rem; padding: 24px; text-align: center; }
+.card-title {
+  font-size: clamp(22px, 6vw, 34px);
+  font-weight: 600;
+  color: #f0e4ce;
+  overflow-wrap: anywhere;
+}
+.card .open { min-height: 44px; min-width: 9rem; font-size: 15px; }
+
+/* ---- bouquet and side ---- */
 .viewer {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto auto;
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
   height: 100dvh;
 }
-.viewer #ascii { grid-area: 1 / 1; }
-.viewer .legend { grid-area: 2 / 1; }
+.viewer #ascii { grid-area: 1 / 1; outline: none; }
 .viewer .sr-list { grid-area: 1 / 1; }
+.viewer[data-state="loading"], .viewer[data-state="card"] { visibility: hidden; }
 .viewer[data-state="problem"] { display: block; }
-.viewer[data-state="problem"] #ascii { display: none; }
+.viewer[data-state="problem"] #ascii, .viewer[data-state="problem"] .side { display: none; }
 
-.note {
-  grid-area: 3 / 1;
-  padding: 10px 14px 14px;
-  border-top: 1px solid var(--line);
-  max-height: 30dvh;
+.side {
+  grid-area: 2 / 1;
+  max-height: 40dvh;
   overflow: auto;
   display: grid;
-  gap: 6px;
+  align-content: start;
+  gap: 12px;
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--line);
 }
+@media (min-width: 900px) {
+  .viewer { grid-template-columns: minmax(0, 1fr) 22rem; grid-template-rows: minmax(0, 1fr); }
+  .side { grid-area: 1 / 2; max-height: none; padding: 28px 24px; border-top: 0; border-left: 1px solid var(--line); }
+}
+/* Nothing to say beside the bouquet until it has assembled. */
+.viewer[data-state="assembling"] .side { visibility: hidden; }
+
+/* ---- note ---- */
+.note { display: grid; gap: 8px; opacity: 0; transition: opacity 0.8s ease; }
 .note[hidden] { display: none; }
-.note .message { white-space: pre-wrap; }
+.viewer[data-state="bouquet"] .note { opacity: 1; }
+.note .message { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; color: #f0e4ce; }
 .note p:empty { display: none; }
-.note a { color: var(--ink); }
+.player:empty { display: none; }
+.player iframe { width: 100%; border: 0; border-radius: 12px; }
+
+.own { font-size: 12px; }
+.own a { color: var(--dim); }
+
+@media (prefers-reduced-motion: reduce) {
+  .card, .note { transition: none; }
+}

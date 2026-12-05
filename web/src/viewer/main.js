@@ -1,68 +1,65 @@
-// Bare recipient page: opens the bouquet carried in the link's fragment
-// (`/b/#1.<data>`), with labels and the info card, the note as plain text
-// and a plain song link. Phase F adds the reveal and the styling.
-// Contract: docs/architecture/bouquet-creator.md.
+// Recipient page: opens the bouquet carried in the link's fragment
+// (`/b/#1.<data>`). A card first ("A bouquet from Sam"), then the bouquet
+// assembles stem by stem, then it turns and the note appears beside it.
+// States on main[data-state]: loading → card → assembling → bouquet, or problem.
+// Contract: docs/architecture/bouquet-viewer.md.
 import catalog from '../catalog/flowers.json';
 import extrasCatalog from '../catalog/extras.json';
+import { assemblyPlan, revealAt } from '../bouquet/assemble.js';
 import { buildBouquet } from '../bouquet/build.js';
+import { groupObjects } from '../bouquet/groups.js';
 import { createCamera } from '../engine/math.js';
 import { RAMPS } from '../engine/raster.js';
 import { decodeBouquet } from '../share/link.js';
 import { createAsciiView } from '../ui/asciiCanvas.js';
-import { createLabelsUi } from '../ui/labelsUi.js';
-import { trackUrl } from '../ui/spotify.js';
+import { describeBouquet } from '../creator/rules.js';
+import { cardTitle, hideCard, showCard } from './reveal.js';
+import { showNote } from './note.js';
 
 const catalogs = { flowers: catalog.flowers, extras: extrasCatalog.extras };
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 const main = /** @type {HTMLElement} */ (document.querySelector('.viewer'));
 const canvas = /** @type {HTMLCanvasElement} */ ($('ascii'));
-
-const labelsUi = createLabelsUi({
-  canvas,
-  legend: $('legend'),
-  a11yList: $('groups-a11y'),
-  card: /** @type {HTMLDialogElement} */ ($('info')),
-});
+const card = $('card');
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 /** @type {ReturnType<typeof createAsciiView> | null} */
 let view = null;
 let bouquet = null;
 let level = 1;
 let loading = 0;
+let frame = 0;
+/** Ends the running assembly early (a tap), or null when none is running. */
+let finishNow = null;
 
 const sceneAt = (detail) => buildBouquet(bouquet, catalogs, { detail });
+const setState = (s) => { main.dataset.state = s; };
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
-function showNote(note, song) {
-  $('note-to').textContent = note?.to ? `To ${note.to}` : '';
-  $('note-message').textContent = note?.message ?? '';
-  $('note-from').textContent = note?.from ? `From ${note.from}` : '';
-  const link = /** @type {HTMLAnchorElement} */ ($('song'));
-  link.hidden = !song;
-  if (song) link.href = trackUrl(song.spotifyTrackId);
-  $('note').hidden = !note && !song;
+function onTap() {
+  if (main.dataset.state === 'assembling') finishNow?.();
+}
+
+function stopAssembly() {
+  cancelAnimationFrame(frame);
+  finishNow = null;
+  if (view) {
+    view.setReveal(null);
+    view.lock(false);
+    view.hold(false);
+  }
 }
 
 function showProblem(reason) {
-  main.dataset.state = 'problem';
+  hideCard(card);
+  setState('problem');
   $('problem').hidden = false;
   $('problem-reason').textContent = reason;
-  $('note').hidden = true;
-  $('legend').hidden = true;
-  labelsUi.setBouquet(null);
+  document.title = 'Pyrrose · a bouquet link';
 }
 
-async function load() {
-  const ticket = ++loading;
-  const r = await decodeBouquet(location.hash, catalogs);
-  if (ticket !== loading) return; // a newer link arrived while this one decoded
-  if (!r.ok) {
-    showProblem(r.reason);
-    return;
-  }
-  main.dataset.state = 'bouquet';
-  $('problem').hidden = true;
-  bouquet = r.bouquet;
-  const scene = sceneAt(level);
+/** Turns the decoded bouquet into the view, then assembles it (or not, with reduced motion). */
+function openBouquet(scene, plan) {
   if (!view) {
     view = createAsciiView(canvas, {
       ...scene,
@@ -70,20 +67,71 @@ async function load() {
       ramp: RAMPS.classic,
       detail: level,
       detailSource: sceneAt,
-      onHover: labelsUi.onHover,
-      onTap: labelsUi.onTap,
-      onStats(s) {
-        level = s.detail;
-        labelsUi.sync();
-      },
+      onTap,
+      onStats(s) { level = s.detail; },
     });
-    labelsUi.attach(view);
     window.__pyrrose = { view };
   }
-  // Labels change the framing (gutters), so set them before the scene.
-  labelsUi.setBouquet(scene.objects);
+  const assemble = !reducedMotion.matches;
+  // The reveal goes in before the first frame, so the whole bouquet never flashes.
+  const reveal = revealAt(plan, 0);
+  view.setReveal(assemble ? reveal : null);
+  view.setLabels(groupObjects(scene.objects), { draw: false });
   view.setScene(scene, { reset: true, detail: level, source: sceneAt });
-  showNote(bouquet.note, bouquet.song);
+  canvas.setAttribute('aria-label', `A bouquet: ${describeBouquet(bouquet, catalogs)}. Drag to turn it.`);
+  // The note takes its space now (invisible until 'bouquet'), so the canvas
+  // doesn't shrink and the bouquet doesn't jump when it fades in.
+  showNote($('note'), bouquet);
+
+  const finish = () => {
+    stopAssembly();
+    setState('bouquet');
+    canvas.focus({ preventScroll: true });
+  };
+  if (!assemble) {
+    finish();
+    return;
+  }
+  setState('assembling');
+  view.hold(true);
+  view.lock(true);
+  finishNow = finish;
+  const t0 = performance.now();
+  const step = (now) => {
+    const t = (now - t0) / 1000;
+    if (t >= plan.duration) {
+      finish();
+      return;
+    }
+    view.setReveal(revealAt(plan, t, reveal));
+    frame = requestAnimationFrame(step);
+  };
+  frame = requestAnimationFrame(step);
+}
+
+async function load() {
+  const ticket = ++loading;
+  stopAssembly();
+  const r = await decodeBouquet(location.hash, catalogs);
+  if (ticket !== loading) return; // a newer link arrived while this one decoded
+  if (!r.ok) {
+    showProblem(r.reason);
+    return;
+  }
+  bouquet = r.bouquet;
+  $('problem').hidden = true;
+  $('note').hidden = true;
+  setState('card');
+  document.title = cardTitle(bouquet.note?.from);
+  const opened = showCard(card, { from: bouquet.note?.from });
+  // Build while the card is up, so opening it is instant.
+  await nextFrame();
+  if (ticket !== loading) return;
+  const scene = sceneAt(level);
+  const plan = assemblyPlan(scene);
+  await opened;
+  if (ticket !== loading) return;
+  openBouquet(scene, plan);
 }
 
 window.addEventListener('hashchange', load);
