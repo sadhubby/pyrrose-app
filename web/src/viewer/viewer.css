@@ -47,6 +47,11 @@
   padding: 12px 16px 16px;
   border-top: 1px solid var(--line);
 }
+/* No note and no song: a shorter panel that still fits a flower's strip.
+   Still a fixed height, so a tap never resizes the canvas. */
+@media (max-width: 899px) {
+  .viewer[data-note="none"] .side { height: max(22dvh, 11rem); }
+}
 @media (min-width: 900px) {
   .viewer { grid-template-columns: minmax(0, 1fr) 22rem; grid-template-rows: minmax(0, 1fr); }
   .side { grid-area: 1 / 2; height: auto; padding: 28px 24px; border-top: 0; border-left: 1px solid var(--line); }
@@ -61,7 +66,9 @@
 .note .message { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; color: #f0e4ce; }
 .note p:empty { display: none; }
 .player:empty { display: none; }
-.player iframe { width: 100%; border: 0; border-radius: 12px; }
+/* The player's space is kept until it loads, so nothing shifts when it does. */
+.player[data-song]:empty { display: block; height: 152px; }
+.player iframe { display: block; width: 100%; border: 0; border-radius: 12px; }
 
 /* ---- a tapped flower ---- */
 .strip { display: grid; gap: 4px; }
