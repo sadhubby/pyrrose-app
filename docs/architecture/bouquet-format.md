@@ -1,7 +1,7 @@
 # Bouquet format (version 2)
 
 Status: Complete (B1 and B2: all four shapes, vines and accents)
-Last updated: 2026-12-04
+Last updated: 2026-12-06
 
 ## Overview
 
@@ -261,19 +261,23 @@ building to a worker or spread it over several idle callbacks.
   stem's index, so seeding from it would give two bouquets with the same
   entries identical roses whatever their seed. Seeding from the variant
   makes "shuffle" change the flowers as well as their positions.
-- **The extras' meanings** (eucalyptus = protection, fern = sincerity, baby's
-  breath = everlasting love) are common modern ones. They still need
-  checking against Greenaway (1884), as `docs/guides/bouquet-research.md`
-  recommends. So do the B2 flowers' meanings: peony = bashfulness and
-  ranunculus = radiant charm, lily = majesty (white: purity), all written
-  from memory of Greenaway's list ("shame, bashfulness"; "you are radiant
-  with charms"; imperial lily "majesty", white lily "purity, sweetness").
-- **The vines' meanings:** ivy = fidelity and jasmine = amiability are
-  Greenaway's as remembered (still to check). Hanging amaranthus is
-  "love-lies-bleeding", which Greenaway is believed to give as "hopeless,
-  not heartless". It uses the modern "undying love" instead, for the same
-  reason as lavender below; the user chose to keep it (2026-12-04).
-- **Lavender means "devotion", a modern meaning, not Greenaway's.**
-  Greenaway's list is believed to give lavender as "distrust" (not yet
-  checked), which is the wrong message for a gift. The user chose to keep
-  "devotion" (2026-12-04) whatever the book says.
+- **Meanings, checked against Greenaway (1884)** on 2026-12-06, using the
+  Project Gutenberg text (ebook #31591):
+  - Agree with the book: rose (love), red tulip, daisy, dwarf sunflower,
+    peony ("shame, bashfulness"), ranunculus ("you are radiant with
+    charms"), lily (imperial lily, "majesty"), white lily ("purity,
+    sweetness"), ivy, jasmine.
+  - Fern is now "Fascination", Greenaway's meaning (the user's choice).
+    It was "Sincerity", a modern one.
+  - Kept as modern meanings because the book's would be the wrong message
+    for a gift (the user's choice): lavender "Devotion" (book: distrust),
+    hanging amaranthus "Undying love" (love-lies-bleeding: "hopeless, not
+    heartless"), yellow rose "Friendship" (book: decrease of love,
+    jealousy), yellow tulip "Cheerful thoughts" (book: hopeless love).
+  - Kept although the book differs: tulip "Perfect love" (book: fame),
+    white rose "Innocence" (book: "I am worthy of you"), cherry blossom
+    "The beauty of fleeting moments" (the book lists only the cherry
+    tree, "good education").
+  - Not in the book, so modern: red rose "Romantic love" (the book has
+    only deep red, "bashful shame"), pink rose, purple tulip, eucalyptus,
+    baby's breath.

@@ -80,7 +80,7 @@ describe('buildBouquet', () => {
       { kind: 'filler', id: 'babys-breath', meaning: 'Everlasting love' },
       { kind: 'filler', id: 'babys-breath' },
       { kind: 'greenery', id: 'eucalyptus', meaning: 'Protection' },
-      { kind: 'greenery', id: 'fern', meaning: 'Sincerity' },
+      { kind: 'greenery', id: 'fern', meaning: 'Fascination' },
     ]);
   });
 

@@ -13,7 +13,7 @@ const peony = { kind: 'flower', id: 'peony', name: 'Peony', colorId: 'blush', me
 const lavender = { kind: 'flower', id: 'lavender', name: 'Lavender', colorId: 'purple', meaning: 'Devotion' };
 const ranunculus = { kind: 'flower', id: 'ranunculus', name: 'Ranunculus', colorId: 'coral', meaning: 'Radiant charm' };
 const babysBreath = { kind: 'filler', id: 'babys-breath', name: "Baby's breath", meaning: 'Everlasting love' };
-const fern = { kind: 'greenery', id: 'fern', name: 'Fern', meaning: 'Sincerity' };
+const fern = { kind: 'greenery', id: 'fern', name: 'Fern', meaning: 'Fascination' };
 const jasmine = { kind: 'trailing', id: 'jasmine', name: 'Jasmine vine', meaning: 'Amiability' };
 
 const describe1 = (o, count) => {
@@ -71,7 +71,7 @@ describe('describeGroup', () => {
   });
 
   it('describes greenery and vines too', () => {
-    expect(describe1(fern, 2).sentence).toBe('Ferns signify sincerity.');
+    expect(describe1(fern, 2).sentence).toBe('Ferns signify fascination.');
     expect(describe1(jasmine, 3).sentence).toBe('Jasmine vines signify amiability.');
   });
 });
