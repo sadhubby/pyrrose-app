@@ -294,10 +294,19 @@ worst case, every object checked and whole, which the mode-0 rule avoids.
   scrolling). The strip is shorter than the note and player, so selecting a
   flower resized the canvas and moved the flower under the finger.
 - **Screen readers hear the selection** from a separate, always-present
-  live region ("Red rose ×3. Romantic love."): a live region that is itself
+  live region ("3 red roses. Red roses signify romantic love. …"): a live region that is itself
   hidden and shown is announced unreliably.
 - **During the assembly** the view holds still and ignores drags; a tap
   skips to the end. The card's text is also the page title.
+- **The strip says the meaning in a sentence** (`bouquet/words.js`), at
+  the user's request: "3 yellow tulips", then "Yellow tulips signify
+  cheerful thoughts. Tulips in general represent perfect love." The
+  earlier "Yellow tulip ×3 / Cheerful thoughts / Tulip: Perfect love"
+  left it unclear which meaning belonged to what. The general sentence is
+  left out when it repeats the colour's meaning (white daisies). Lavender,
+  baby's breath, eucalyptus, ivy and amaranthus take "signifies";
+  ranunculus keeps its plural. The creator's `describeBouquet` shares the
+  same `plural`.
 - `labelsUi`, the numbered legend and the modal card are gone from `b/`;
   the lab keeps them.
 

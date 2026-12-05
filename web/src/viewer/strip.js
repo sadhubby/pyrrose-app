@@ -4,6 +4,7 @@
 // back. Also the one-time hint and the list for screen readers.
 // Contract: docs/architecture/bouquet-viewer.md.
 import { groupObjects } from '../bouquet/groups.js';
+import { describeGroup } from '../bouquet/words.js';
 
 /** Hover highlights only where there is a real hover (a mouse or trackpad). */
 const canHover = window.matchMedia('(hover: hover)');
@@ -29,17 +30,14 @@ export function createStrip({ strip, note, hint, live, a11yList }) {
     hovered = -1;
     view?.setHighlight(index);
     view?.hold(true);
-    const name = g.objs.length > 1 ? `${g.name} ×${g.objs.length}` : g.name;
-    // With a colour meaning, the flower's own meaning follows it: "Rose: Love and devotion".
-    const first = objects.find((o) => o.obj === g.objs[0]);
-    const general = g.colorMeaning && first?.meaning ? `${first.name}: ${first.meaning}` : '';
-    part('strip-name').textContent = name;
+    // "3 yellow tulips" / "Yellow tulips signify cheerful thoughts. Tulips in general represent perfect love."
+    const { title, sentence } = describeGroup(g, objects);
+    part('strip-name').textContent = title;
     part('strip-sci').textContent = g.scientificName ?? '';
-    part('strip-meaning').textContent = g.meaning;
-    part('strip-general').textContent = general;
+    part('strip-meaning').textContent = sentence;
     strip.hidden = false;
     note.classList.add('away');
-    live.textContent = `${name}. ${g.meaning}.`;
+    live.textContent = `${title}. ${sentence}`;
     if (!hintDone) {
       hintDone = true;
       hint.hidden = true;
