@@ -73,6 +73,14 @@ export function createGrid(W, H, cellAspect = 0.5, { ss = 2 } = {}) {
  * @property {boolean} [glyphs]   shape characters on partial cells (true)
  * @property {number} [edgeInk]   darkening of shape characters (0.2)
  * @property {number} [edges]     legacy whole-cell ink edges (0 = off)
+ * @property {Reveal} [reveal]    draw objects only partly (the assembly); absent = whole
+ */
+
+/**
+ * Per object id (arrays indexed by obj; vec holds 3 per id). mode 0: drawn
+ * whole; 1: points with p·vec ≤ limit (vec a unit axis); 2: points within
+ * limit of vec (a centre). limit Infinity draws all, -Infinity none.
+ * @typedef {{ mode: Uint8Array, vec: Float32Array, limit: Float32Array }} Reveal
  */
 
 /**
@@ -113,8 +121,26 @@ export function render(cloud, camera, grid, opts = {}) {
   const [ex, ey, ez] = eye;
   const [m0, m1, m2, m3, m4, m5, m6, m7, m8] = m;
   const { pos, nrm } = cloud;
+  // Partial reveal (the assembly): per object id, mode 1 draws points with
+  // p·axis ≤ limit, mode 2 points within limit of a centre; mode 0 draws all.
+  const reveal = opts.reveal;
+  const rMode = reveal?.mode, rVec = reveal?.vec, rLimit = reveal?.limit;
+  const objOf = cloud.obj;
 
   for (let i = 0, k = 0; i < cloud.n; i++, k += 3) {
+    if (reveal) {
+      const o = objOf[i], md = rMode[o];
+      if (md !== 0 && md !== undefined) {
+        const lim = rLimit[o], v = o * 3;
+        if (md === 1) {
+          if (pos[k] * rVec[v] + pos[k + 1] * rVec[v + 1] + pos[k + 2] * rVec[v + 2] > lim) continue;
+        } else {
+          if (lim < 0) continue;
+          const ax = pos[k] - rVec[v], ay = pos[k + 1] - rVec[v + 1], az = pos[k + 2] - rVec[v + 2];
+          if (ax * ax + ay * ay + az * az > lim * lim) continue;
+        }
+      }
+    }
     const dx = pos[k] - ex, dy = pos[k + 1] - ey, dz = pos[k + 2] - ez;
     const zv = m6 * dx + m7 * dy + m8 * dz;
     if (zv < NEAR) continue;

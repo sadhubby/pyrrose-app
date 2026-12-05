@@ -10,28 +10,40 @@
   <link rel="stylesheet" href="/src/viewer/viewer.css" />
 </head>
 <body>
-  <main class="viewer">
-    <canvas id="ascii" aria-label="ASCII bouquet; drag to rotate"></canvas>
-    <ol id="legend" class="legend" hidden aria-label="Flowers in this bouquet"></ol>
+  <section id="card" class="card" hidden aria-labelledby="card-title">
+    <div class="card-inner">
+      <p class="dim">pyrrose</p>
+      <h1 id="card-title" class="card-title"></h1>
+      <button id="card-open" type="button" class="open">open it</button>
+    </div>
+  </section>
+  <main class="viewer" data-state="loading">
+    <canvas id="ascii" tabindex="0" aria-label="ASCII bouquet; drag to turn it"></canvas>
     <ul id="groups-a11y" class="sr-list" aria-label="Flowers in this bouquet"></ul>
-    <section id="note" class="note" hidden aria-label="Note">
-      <p id="note-to" class="dim"></p>
-      <p id="note-message" class="message"></p>
-      <p id="note-from" class="dim"></p>
-      <p><a id="song" target="_blank" rel="noopener" hidden>Listen on Spotify</a></p>
-    </section>
+    <aside class="side">
+      <p id="hint" class="hint" hidden>tap a flower to see what it means</p>
+      <section id="strip" class="strip" hidden aria-labelledby="strip-name">
+        <div class="strip-head">
+          <h2 id="strip-name"></h2>
+          <button id="strip-close" type="button" aria-label="Close">close</button>
+        </div>
+        <p id="strip-sci" class="sci"></p>
+        <p id="strip-meaning" class="meaning"></p>
+      </section>
+      <p id="strip-live" class="sr-only" aria-live="polite"></p>
+      <section id="note" class="note" hidden aria-label="Note">
+        <p id="note-to" class="dim"></p>
+        <p id="note-message" class="message"></p>
+        <p id="note-from" class="dim"></p>
+        <div id="player" class="player"></div>
+      </section>
+      <p class="own"><a href="../create/">make your own bouquet</a></p>
+    </aside>
     <section id="problem" class="page" hidden>
       <h1 class="brand">This bouquet link can't be opened.</h1>
       <p id="problem-reason" class="dim"></p>
       <p><a href="../create/">Make a bouquet</a></p>
     </section>
-    <dialog id="info" class="info" aria-labelledby="info-name">
-      <h2 id="info-name"></h2>
-      <p id="info-sci" class="sci"></p>
-      <p id="info-meaning" class="meaning"></p>
-      <p id="info-general" class="dim"></p>
-      <button id="info-close" type="button" aria-label="Close">close</button>
-    </dialog>
   </main>
   <script type="module" src="/src/viewer/main.js"></script>
 </body>

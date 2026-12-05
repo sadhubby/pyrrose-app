@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DEG, PITCH_LIMIT, clampCamera, createCamera, frameDistance, makeView, projectToCell, unprojectCell,
+  DEG, PITCH_LIMIT, clampCamera, clampTarget, createCamera, frameDistance, makeView, panCamera, projectToCell, unprojectCell,
 } from '../src/engine/math.js';
 
 const grid = (W = 120, H = 60, cellAspect = 0.5) => ({ W, H, cellAspect });
@@ -88,5 +88,40 @@ describe('camera limits', () => {
         }
       }
     }
+  });
+});
+
+describe('panCamera', () => {
+  it('keeps distance and angles', () => {
+    const cam = createCamera({ yaw: 0.7, pitch: 0.3, distance: 4 });
+    panCamera(cam, 0.2, -0.1);
+    expect([cam.yaw, cam.pitch, cam.distance]).toEqual([0.7, 0.3, 4]);
+  });
+
+  it('moves the target along the screen axes', () => {
+    const cam = createCamera({ yaw: 0, pitch: 0, distance: 5 });
+    const h = 2 * 5 * Math.tan(cam.fov / 2);
+    panCamera(cam, 0.1, 0); // bouquet moves right, so the target moves left (−x)
+    expect(cam.target[0]).toBeCloseTo(-0.1 * h, 6);
+    expect(cam.target[1]).toBeCloseTo(0, 6);
+    panCamera(cam, 0, 0.1); // bouquet moves down, so the target moves up (+y)
+    expect(cam.target[1]).toBeCloseTo(0.1 * h, 6);
+    expect(cam.target[2]).toBeCloseTo(0, 6);
+  });
+});
+
+describe('clampTarget', () => {
+  const bounds = { min: [-1, 0, -1], max: [1, 3, 1] };
+
+  it('keeps the target inside the bounds', () => {
+    const cam = createCamera({ target: [5, -2, 0.5] });
+    clampTarget(cam, bounds);
+    expect(cam.target).toEqual([1, 0, 0.5]);
+  });
+
+  it('leaves a target inside alone', () => {
+    const cam = createCamera({ target: [0.2, 1.5, -0.3] });
+    clampTarget(cam, bounds);
+    expect(cam.target).toEqual([0.2, 1.5, -0.3]);
   });
 });

@@ -28,16 +28,16 @@ function bouquet(detail) {
   return all;
 }
 
-function bench(label, cloud, W, H) {
+function bench(label, cloud, W, H, opts = {}) {
   const grid = createGrid(W, H, 0.55);
   const bounds = computeBounds(cloud);
   const cam = createCamera({ target: bounds.center, pitch: 0.35 });
   cam.distance = frameDistance(bounds, cam.fov, (W * 0.55) / H);
-  for (let i = 0; i < 20; i++) render(cloud, cam, grid); // warm-up / JIT
+  for (let i = 0; i < 20; i++) render(cloud, cam, grid, opts); // warm-up / JIT
   const t0 = performance.now();
   for (let i = 0; i < FRAMES; i++) {
     cam.yaw = i * 0.03;
-    render(cloud, cam, grid);
+    render(cloud, cam, grid, opts);
   }
   const ms = (performance.now() - t0) / FRAMES;
   console.log(`${label.padEnd(34)} ${String(cloud.n).padStart(7)} pts  ${W}×${H}  ${ms.toFixed(2)} ms/frame`);
@@ -61,4 +61,25 @@ for (const detail of [0.6, 1]) {
   const buildMs = performance.now() - t0;
   bench(`mixed preset, detail ${detail}`, cloud, 140, 46);
   console.log(`${''.padEnd(34)} built in ${buildMs.toFixed(0)} ms`);
+  if (detail === 0.6) {
+    bench('mixed 0.6, mid-assembly reveal', cloud, 140, 46, { reveal: midReveal(cloud) });
+    const whole = midReveal(cloud);
+    whole.limit.fill(Infinity);
+    bench('mixed 0.6, reveal all (check cost)', cloud, 140, 46, { reveal: whole });
+  }
+}
+
+/** Every object on the +y axis, revealed to the middle of its height. */
+function midReveal(cloud) {
+  let size = 0;
+  for (let i = 0; i < cloud.n; i++) size = Math.max(size, cloud.obj[i] + 1);
+  const lo = new Float32Array(size).fill(Infinity), hi = new Float32Array(size).fill(-Infinity);
+  for (let i = 0; i < cloud.n; i++) {
+    const o = cloud.obj[i], y = cloud.pos[i * 3 + 1];
+    if (y < lo[o]) lo[o] = y;
+    if (y > hi[o]) hi[o] = y;
+  }
+  const r = { mode: new Uint8Array(size).fill(1), vec: new Float32Array(size * 3), limit: new Float32Array(size) };
+  for (let o = 0; o < size; o++) { r.vec[o * 3 + 1] = 1; r.limit[o] = (lo[o] + hi[o]) / 2; }
+  return r;
 }

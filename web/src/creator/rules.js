@@ -4,6 +4,7 @@
 // in Node.
 // Contract: docs/architecture/bouquet-creator.md.
 import { LIMITS } from '../bouquet/schema.js';
+import { plural } from '../bouquet/words.js';
 
 /** Wrap and ribbon colours offered, each led by the catalog default. */
 export const SWATCHES = Object.freeze({
@@ -115,12 +116,6 @@ export function meaningLine(entry, catalogs) {
   }
   const x = extraOf(entry.id, catalogs);
   return capitalise(x.meaning ?? '');
-}
-
-/** Flower names as counted: roses, daisies; ranunculus and lavender don't change. */
-function plural(name, count) {
-  if (count === 1 || name === 'ranunculus' || name === 'lavender') return name;
-  return name.endsWith('y') ? `${name.slice(0, -1)}ies` : `${name}s`;
 }
 
 /**
