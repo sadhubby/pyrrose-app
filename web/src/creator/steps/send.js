@@ -6,7 +6,7 @@ import { validateBouquet } from '../../bouquet/schema.js';
 import { cardTitle } from '../../bouquet/words.js';
 import { bouquetPicture } from '../../share/drawPicture.js';
 import { encodeBouquet, linksSupported, OLD_BROWSER } from '../../share/link.js';
-import { AFTER_SHARE, EMAIL_HINT, mailtoHref, shareText } from '../../share/message.js';
+import { AFTER_SHARE, EMAIL_HINT, mailtoHref, REFUSED_PICTURE, shareAction, shareText } from '../../share/message.js';
 import { pictureFileName } from '../../share/picture.js';
 import { describeBouquet } from '../rules.js';
 
@@ -84,6 +84,9 @@ export default {
     /** @type {File | null} */
     let file = null;
     let pictureUrl = '';
+    let pictureFailed = false;
+    let refused = false;
+    const action = () => shareAction({ url, file, pictureFailed, refused });
 
     const copyLink = async () => {
       try {
@@ -94,17 +97,21 @@ export default {
         ctx.announce('Select the link and copy it.');
       }
     };
-    const shareBoth = async () => {
+    // One share sheet per tap: phones refuse a second one in the same tap.
+    const shareIt = async () => {
       const text = shareText(title, url);
+      const what = action();
+      if (what === 'wait') return;
       try {
-        await navigator.share({ files: [file], text });
+        await navigator.share(what === 'both' ? { files: [file], text } : { title, text });
       } catch (e) {
         if (e?.name === 'AbortError') return;
-        // The picture was refused: send the link on its own.
-        try {
-          await navigator.share({ title, text });
-        } catch (e2) {
-          if (e2?.name !== 'AbortError') ctx.announce("Sharing didn't work. Use copy link instead.");
+        if (what === 'both') {
+          // The app refused the picture: the next tap sends the link alone.
+          refused = true;
+          ctx.announce(REFUSED_PICTURE);
+        } else {
+          ctx.announce("Sharing didn't work. Use copy link instead.");
         }
         return;
       }
@@ -116,7 +123,7 @@ export default {
       }
     };
 
-    const share = sharesFiles ? button('share', shareBoth, true) : null;
+    const share = sharesFiles ? button('share', shareIt, true) : null;
     const copy = button('copy link', copyLink, !sharesFiles);
     const save = sharesFiles ? null : link('save picture', { download: fileName });
     const email = link('email it');
@@ -143,7 +150,7 @@ export default {
 
     let alive = true;
     const ready = () => {
-      if (share) share.disabled = !(url && file);
+      if (share) share.disabled = action() === 'wait';
     };
     encodeBouquet(bouquet).then((fragment) => {
       if (!alive) return;
@@ -175,7 +182,10 @@ export default {
         }
         ready();
       }).catch(() => {
-        if (alive) ctx.announce("The picture couldn't be made. The link still works.");
+        if (!alive) return;
+        pictureFailed = true;
+        ready();
+        ctx.announce("The picture couldn't be made. The link still works.");
       });
     }, 0);
     return () => {
