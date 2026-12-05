@@ -2,7 +2,7 @@
   "version": 1,
   "extras": [
     { "id": "eucalyptus", "name": "Eucalyptus", "scientificName": "Eucalyptus cinerea", "kind": "greenery", "headRadius": 0.3, "stem": { "wobble": 0.12, "nod": 20 }, "meaning": "Protection", "recipe": "eucalyptus" },
-    { "id": "fern", "name": "Fern", "scientificName": "Polypodiopsida", "kind": "greenery", "headRadius": 0.32, "stem": { "wobble": 0.1, "nod": 28 }, "meaning": "Sincerity", "recipe": "fern" },
+    { "id": "fern", "name": "Fern", "scientificName": "Polypodiopsida", "kind": "greenery", "headRadius": 0.32, "stem": { "wobble": 0.1, "nod": 28 }, "meaning": "Fascination", "recipe": "fern" },
     { "id": "babys-breath", "name": "Baby's breath", "scientificName": "Gypsophila paniculata", "kind": "filler", "headRadius": 0.22, "stem": { "wobble": 0.08, "nod": 6 }, "meaning": "Everlasting love", "recipe": "babys-breath" },
     { "id": "ivy", "name": "Ivy", "scientificName": "Hedera helix", "kind": "trailing", "headRadius": 0.2, "stem": { "wobble": 0.1, "nod": 0 }, "meaning": "Fidelity", "recipe": "ivy" },
     { "id": "jasmine", "name": "Jasmine vine", "scientificName": "Jasminum polyanthum", "kind": "trailing", "headRadius": 0.2, "stem": { "wobble": 0.12, "nod": 0 }, "meaning": "Amiability", "recipe": "jasmine" },
