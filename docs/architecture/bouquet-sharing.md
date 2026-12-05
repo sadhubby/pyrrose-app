@@ -1,6 +1,6 @@
 # Sharing a bouquet (Phase F)
 
-Status: Draft
+Status: Complete
 Last updated: 2026-12-05
 
 ## Overview
@@ -157,3 +157,69 @@ A safety net for a bare pasted link: one picture and title for every link.
   the copy happens before the sheet opens instead.
 - Which apps keep the text when a picture is shared (iMessage, WhatsApp,
   Instagram, Messenger).
+
+## As shipped
+
+Built on `feat/share-picture-and-email` (2026-12-05).
+
+| Piece | Where |
+| :- | :- |
+| Layout, framing, centring, title size, file name (DOM-free) | `web/src/share/picture.js` |
+| Drawing the PNG | `web/src/share/drawPicture.js` |
+| Share text, email link, copy (DOM-free) | `web/src/share/message.js` |
+| The send step | `web/src/creator/steps/send.js` |
+| Card tags | `web/scripts/previewTags.js`, written by a plugin in `web/vite.config.js` |
+| Card picture | `web/public/card.png`, from the lab's "save card image" ("Classic red", 1200 × 630) |
+
+The build setting for the site's address is `SITE_URL`
+(for example `SITE_URL=https://example.org/pyrrose/ npm run build`).
+
+### Changes made while building, and why
+
+- **Framing repeats until the size is right** (up to 4 re-renders, stopping
+  within 2%). One measure-and-zoom step left a single rose at 79% of the
+  band: perspective makes the first estimate fall short up close.
+- **Centring uses the drawn pixels.** After drawing, the bouquet moves so
+  its pixel ink sits on the middle, still kept inside the band. Counting
+  cells left a single rose 25 px right by eye, because thin and dim
+  characters carry less ink.
+- **Detail drops for big bouquets.** Detail 2 unless the points would pass
+  the budget; the 30-stem preset draws at detail 1 (430k points) in about
+  0.4 s.
+- **`cardTitle` moved to `bouquet/words.js`**, since `viewer/reveal.js`
+  reads `window` when it loads.
+- **Every failure says what to do:** "Sharing didn't work. Use copy link
+  instead." (both shares refused), "If the link didn't come through, use
+  copy link and paste it under the picture." (shared, but the clipboard
+  refused), "The picture couldn't be made. The link still works."
+- **The shared text no longer starts with "For Alex."**: the recipient's
+  name stays out of everything that leaves the app.
+- **The card picture is precached** by the service worker with the other
+  images.
+
+### Verified
+
+- Browser, 1080 × 1080 pictures measured by their pixels: the sample, a
+  single bare rose, the bridal cascade and a 40-character name with an
+  emoji all have their ink within 1 px of the middle and stay inside the
+  band; title and footer within 2 px.
+- The send step at 390 × 844 and 1400 × 900: buttons by device, share
+  (stubbed) with the PNG and text, cancel, refusal fallback, save picture
+  (`bouquet-from-sam.png`), the email link, leaving mid-picture, a
+  shuffled bouquet's new picture.
+- Builds with and without `SITE_URL`; a bouquet made on the built creator
+  opens on the built recipient page.
+
+### Still to check on a real phone
+
+- The share sheet with iMessage and WhatsApp (does the text survive with
+  the picture?).
+- Copying the link after the sheet closes on iOS Safari.
+- "Email it" in the phone's mail app.
+
+### Note for deploys
+
+The service worker keeps serving the previous build until it updates in
+the background, so the first visit after a deploy can show the old send
+step; the next load shows the new one.
+
