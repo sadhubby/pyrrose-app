@@ -1,6 +1,6 @@
 # Putting Pyrrose online (Phase G)
 
-Status: Draft
+Status: Complete (live check pending)
 Last updated: 2026-12-05
 
 ## Overview
@@ -44,10 +44,11 @@ Anti-goals:
 
 ## The design
 
-- **Relative paths.** The build uses relative asset paths (Vite `base:
-  './'`) so pages load under `/pyrrose-app/` and would under a domain root.
-  The pages' `/src/…` links become relative. Checked by serving the built
-  site under `/pyrrose-app/` locally before going online.
+- **The site's path.** The build takes its path from `SITE_URL`
+  (`/pyrrose-app/` on GitHub Pages, `/` for local builds), so pages load
+  under `/pyrrose-app/` and would at a domain's root. Checked by serving
+  the built site under `/pyrrose-app/` locally before going online. (The
+  first design used relative paths; see "As shipped".)
 - **The workflow** (`.github/workflows/pages.yml`):
   - runs on pushes to `main` that change `web/` or the workflow, and by hand
   - Node 24, `npm ci` in `web/`, `npm test`, then `npm run build` with
@@ -77,3 +78,47 @@ Anti-goals:
 
 - Exact workflow details (cache, action versions).
 - README wording and section order.
+
+## As shipped
+
+Built on `feat/ship-to-github-pages` (2026-12-05).
+
+| Piece | Where |
+| :- | :- |
+| The site's path | `base` in `web/vite.config.js`, from `SITE_URL` |
+| The workflow | `.github/workflows/pages.yml` |
+| Pages, source "GitHub Actions", https enforced | turned on with `gh api -X POST repos/sadhubby/pyrrose-app/pages -f build_type=workflow` |
+| Recovery point | tag `pre-ascii-pivot` at `dab5fc9`, pushed |
+| Old project removed | commit `chore: retire flutter app and 3D model pipeline` (`app/`, `viewer/`, `tool/`, the Flutter lines of `.gitignore`) |
+
+### Changes made while building, and why
+
+- **The path comes from `SITE_URL`, not relative paths.** With `base:
+  './'` the built pages loaded, but the PWA's manifest link and service
+  worker registration resolved against `/create/` and `/b/` instead of
+  the site's root, so install and offline broke on those pages. An
+  absolute path from the address avoids that; a plain local build still
+  uses `/`, and `npm run dev` is unchanged. Moving to a domain means
+  changing `SITE_URL` in the workflow only.
+- **Action versions:** `actions/checkout@v7`, `actions/setup-node@v7`
+  (Node 24, npm cache on `web/package-lock.json`),
+  `actions/upload-pages-artifact@v5`, `actions/deploy-pages@v5`.
+- **Kept:** `backend/` for "Later", the old `report-*.txt` files and
+  `.opencode/`.
+
+### Verified before the merge
+
+- The built site served locally under `/pyrrose-app/`: all four pages load
+  with no failed requests; the service worker's scope is `/pyrrose-app/`,
+  the manifest's `start_url` is `/pyrrose-app/create/` and its icons load;
+  a bouquet link opened cold shows its card and note.
+- The workflow's commands, run on a clean copy of the repo: `npm ci`, 480
+  tests passing, and a build whose `og:image` is
+  `https://sadhubby.github.io/pyrrose-app/card.png`.
+
+### Still open
+
+- The first real run after the merge, then the live check: the full flow
+  on the public address, `/pyrrose-app/b#…` without the slash, the preview
+  tags and `card.png`.
+- The user's phone checks (listed in `TODO.txt`).
