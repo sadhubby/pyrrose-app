@@ -17,6 +17,8 @@ import { createCamera } from '../engine/math.js';
 import { RAMPS } from '../engine/raster.js';
 import { buildFlower, PART_NAMES } from '../flowers/index.js';
 import { createAsciiView } from '../ui/asciiCanvas.js';
+import { bouquetPicture } from '../share/drawPicture.js';
+import { CARD_IMAGE } from '../../scripts/previewTags.js';
 
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 const canvas = /** @type {HTMLCanvasElement} */ ($('ascii'));
@@ -327,6 +329,20 @@ $('json-toggle').onclick = () => {
   state.showJson = !state.showJson;
   renderControls();
 };
+// The link-preview card's picture: "Classic red" drawn landscape. Commit the
+// download as web/public/card.png.
+$('card-image').onclick = async () => {
+  const preset = PRESETS.find((p) => p.id === 'classic');
+  const blob = await bouquetPicture(validateBouquet(preset.bouquet, catalogs).bouquet, catalogs, {
+    width: CARD_IMAGE.width, height: CARD_IMAGE.height,
+  });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = CARD_IMAGE.file;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
 copyButton.onclick = async () => {
   await navigator.clipboard.writeText(view.toText());
   copyButton.textContent = 'copied';
