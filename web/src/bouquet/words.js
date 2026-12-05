@@ -7,6 +7,9 @@ const MASS = new Set(['lavender', "baby's breath", 'eucalyptus', 'ivy', 'hanging
 /** Names that are the same for one and many but take a plural verb. */
 const SAME = new Set(['ranunculus']);
 
+/** The reveal card's words, also the page title and the shared picture's title. */
+export const cardTitle = (from) => (from ? `A bouquet from ${from}` : 'A bouquet for you');
+
 const capitalise = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const lowerFirst = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 

@@ -107,6 +107,7 @@
 
 /* Send. */
 .summary { line-height: 1.5; }
+.picture { display: block; width: 160px; max-width: 100%; aspect-ratio: 1; border: 1px solid var(--line); border-radius: 4px; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .actions button { min-height: 44px; }
 .actions button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }

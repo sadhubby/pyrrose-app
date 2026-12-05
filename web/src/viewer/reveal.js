@@ -1,8 +1,9 @@
 // The reveal card: "A bouquet from Sam" and one button, shown before the
 // bouquet. Contract: docs/architecture/bouquet-viewer.md.
 
-/** The card's words, also the page title. */
-export const cardTitle = (from) => (from ? `A bouquet from ${from}` : 'A bouquet for you');
+import { cardTitle } from '../bouquet/words.js';
+
+export { cardTitle };
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 /** Settles the card on screen when another replaces it, so its caller isn't left waiting. */

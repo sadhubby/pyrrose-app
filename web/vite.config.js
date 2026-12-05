@@ -1,8 +1,31 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { previewTags } from './scripts/previewTags.js';
 
 const page = (path) => fileURLToPath(new URL(path, import.meta.url));
+
+const MAKE = { title: 'Pyrrose: make a bouquet', description: 'Make a bouquet of living ASCII flowers and send it.' };
+/** Link-preview cards by page (the lab gets none). */
+const PREVIEWS = {
+  '/index.html': { ...MAKE, path: '' },
+  '/create/index.html': { ...MAKE, path: 'create/' },
+  '/b/index.html': { title: 'A bouquet for you', description: 'Live 3D ASCII flowers, made for you.', path: 'b/' },
+};
+
+/**
+ * Writes each page's preview-card tags. SITE_URL (the site's full address,
+ * set with hosting in Phase G) adds the card picture; without it the
+ * picture is left out rather than given a wrong address.
+ */
+const previewCards = () => ({
+  name: 'pyrrose-preview-cards',
+  transformIndexHtml(html, ctx) {
+    const preview = PREVIEWS[ctx.path];
+    if (!preview) return html;
+    return html.replace('</head>', `${previewTags({ ...preview, siteUrl: process.env.SITE_URL })}\n</head>`);
+  },
+});
 
 export default defineConfig({
   server: { port: 4173 },
@@ -19,6 +42,7 @@ export default defineConfig({
     },
   },
   plugins: [
+    previewCards(),
     // Installs the creator to the home screen and precaches every page, so
     // the creator and bouquet links (which carry the whole bouquet) work
     // offline. Paths are relative for the Phase G base path.

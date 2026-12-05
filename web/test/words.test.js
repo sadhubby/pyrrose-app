@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { groupObjects } from '../src/bouquet/groups.js';
-import { describeGroup, plural } from '../src/bouquet/words.js';
+import { cardTitle, describeGroup, plural } from '../src/bouquet/words.js';
 
 /** Objects as buildBouquet makes them, for one group of `count`. */
 function group(o, count = 1) {
@@ -68,5 +68,13 @@ describe('describeGroup', () => {
   it('describes greenery and vines too', () => {
     expect(describe1(fern, 2).sentence).toBe('Ferns signify sincerity.');
     expect(describe1(jasmine, 3).sentence).toBe('Jasmine vines signify amiability.');
+  });
+});
+
+describe('cardTitle', () => {
+  it('names the sender, or says it is for you', () => {
+    expect(cardTitle('Sam')).toBe('A bouquet from Sam');
+    expect(cardTitle()).toBe('A bouquet for you');
+    expect(cardTitle('')).toBe('A bouquet for you');
   });
 });
