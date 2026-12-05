@@ -6,6 +6,7 @@ import {
 } from '../src/engine/raster.js';
 import { steps } from '../src/flowers/parts.js';
 import { requiredDetail } from '../src/engine/detail.js';
+import { toText } from '../src/engine/export.js';
 
 /** Square plane facing +z (toward a camera at yaw 0), centred at (0, 0, z). */
 function plane(cloud, size, z, tag, facing = 1) {
@@ -119,5 +120,76 @@ describe('ramps and palette', () => {
     const [r, g, b] = css[SHADES].match(/\d+/g).map(Number);
     expect(b).toBeGreaterThan(g);
     expect(g).toBeGreaterThan(r);
+  });
+});
+
+describe('partial reveal', () => {
+  // obj 1: an upright strip from y = -1 to 1 at x = -0.8; obj 2: a sphere of radius 0.5 at x = 0.8.
+  function scene() {
+    const cloud = createCloud();
+    surface(cloud, (u, v) => [-0.8 + (u - 0.5) * 0.4, (v - 0.5) * 2, 0], 40, 120, { pal: 1, part: 1, obj: 1 });
+    sphere(cloud, [0.8, 0, 0], 0.5, 60, { pal: 2, part: 2, obj: 2 });
+    return cloud;
+  }
+  const camera = () => createCamera({ distance: 5 });
+  function draw(reveal) {
+    const grid = createGrid(80, 40);
+    render(scene(), camera(), grid, reveal ? { reveal } : {});
+    return grid;
+  }
+  /** Reveal arrays for ids 0..2: every object on the +y axis, whole. */
+  function reveal() {
+    const r = { mode: new Uint8Array(3), vec: new Float32Array(9), limit: new Float32Array(3).fill(Infinity) };
+    for (const o of [1, 2]) { r.mode[o] = 1; r.vec[o * 3 + 1] = 1; }
+    return r;
+  }
+  /** Rows holding a drawn cell of object o. */
+  const rowsOf = (grid, o) => {
+    const rows = [];
+    for (let i = 0; i < grid.W * grid.H; i++) if (grid.invZ[i] > 0 && grid.obj[i] === o) rows.push(Math.floor(i / grid.W));
+    return rows;
+  };
+  const cellsOf = (grid, o) => rowsOf(grid, o).length;
+
+  it('draws the same grid as no reveal when every limit is Infinity', () => {
+    const plain = draw(null), revealed = draw(reveal());
+    expect(Array.from(revealed.invZ)).toEqual(Array.from(plain.invZ));
+    expect(toText(revealed, RAMPS.classic)).toBe(toText(plain, RAMPS.classic));
+  });
+
+  it('hides an object whose limit is -Infinity', () => {
+    const r = reveal();
+    r.limit[2] = -Infinity;
+    const grid = draw(r), plain = draw(null);
+    expect(cellsOf(plain, 2)).toBeGreaterThan(0);
+    expect(cellsOf(grid, 2)).toBe(0);
+    expect(cellsOf(grid, 1)).toBe(cellsOf(plain, 1));
+  });
+
+  it('draws an axis object only up to its limit', () => {
+    const r = reveal();
+    r.limit[1] = 0; // the strip's lower half
+    const grid = draw(r), plain = draw(null);
+    const half = rowsOf(grid, 1), whole = rowsOf(plain, 1);
+    expect(Math.max(...half)).toBe(Math.max(...whole)); // same bottom
+    expect(Math.min(...half)).toBeGreaterThanOrEqual(grid.H / 2 - 1); // top near the middle
+    expect(Math.min(...whole)).toBeLessThan(grid.H / 2 - 5);
+  });
+
+  it('draws a radial object only within its radius', () => {
+    const r = reveal();
+    r.mode[2] = 2;
+    r.vec.set([0.8, 0, 0], 6);
+    r.limit[2] = 0;
+    expect(cellsOf(draw(r), 2)).toBe(0);
+    r.limit[2] = 0.5 + 1e-6;
+    expect(cellsOf(draw(r), 2)).toBe(cellsOf(draw(null), 2));
+  });
+
+  it('leaves mode-0 objects alone', () => {
+    const r = reveal();
+    r.mode[1] = 0;
+    r.limit[1] = -Infinity;
+    expect(cellsOf(draw(r), 1)).toBe(cellsOf(draw(null), 1));
   });
 });
