@@ -1,6 +1,6 @@
 # Small known issues (fixes)
 
-Status: Draft
+Status: Complete
 Last updated: 2026-12-05
 
 ## Overview
@@ -78,3 +78,51 @@ vite-plugin-pwa (2.0 → 1.1); rejected in favour of npm `overrides`.
 - The worker's file name and message format.
 - The exact phone panel height for the no-note case.
 - How the fallback is detected (feature test).
+
+## As shipped
+
+Built on `fix/small-known-issues` (2026-12-05).
+
+| Fix | Where |
+| :- | :- |
+| What "share" sends (`shareAction`, `REFUSED_PICTURE`) | `web/src/share/message.js`, used by `web/src/creator/steps/send.js` |
+| The picture in a worker | `web/src/share/makePicture.js`, `web/src/share/pictureWorker.js` |
+| No-note panel, player after the assembly (`hasNote`, `loadPlayer`) | `web/src/viewer/note.js`, `main.js`, `viewer.css` |
+| Patched build tooling | `overrides` in `web/package.json` |
+
+### Changes made while building, and why
+
+- **A worker timeout (15 s), then the page.** The first version never sent
+  the bouquet to the worker, so the picture never came and "share" would
+  have stayed off. The browser check caught it; the timeout guards against
+  any worker that never answers.
+- **The no-note panel rule is for phone widths only.** Without that it
+  overrode the desktop panel's `height: auto`.
+- **The player frame is a block.** As an inline frame it was 158 px, 6 px
+  more than its kept space.
+- **The `minimatch` override is scoped to `glob`.** Scoped to all of
+  workbox-build it also replaced `filelist`'s `minimatch` 5.1.9 (not
+  affected, older interface) with 11.
+
+### Verified
+
+- Share (stubbed sheet, two taps each): a refused picture → one call, the
+  message, then the link alone; a cancelled sheet → nothing, then both
+  again; no picture → the link alone. Never two calls in one tap.
+- Send step with the 30-stem bouquet: longest freeze 428 ms before, none
+  after (picture ready in 0.67 s). Forced fallback still makes the
+  picture. Leaving mid-draw: no errors. The worker is in the precache.
+  The built site (`vite preview`) measures the same: no freeze, picture in
+  0.57 s.
+- Recipient page at 390 × 844: no note → panel 186 px (was 321), a
+  flower's strip fits, the canvas doesn't move on a tap. With a song: no
+  Spotify request during the assembly, the first one as it ends; with
+  reduced motion straight away; the player stays 152 px. Desktop
+  unchanged.
+- `npm audit`: 0 (was 4 moderate). The build and its 29-file precache list
+  are identical; the built site reloads offline after one visit.
+- Tests: 508 passing.
+
+### Still open
+
+- Nothing from this list. The phone checks in `TODO.txt` remain the user's.

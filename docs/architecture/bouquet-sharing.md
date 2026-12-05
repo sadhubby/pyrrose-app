@@ -106,6 +106,15 @@ Buttons, by what the device can do:
   and the link ("A bouquet from Sam: https://…"). It also copies the link
   and then says: "The link is copied too. If it didn't come through, paste
   it under the picture." Cancelling the sheet says nothing.
+  - Never more than one share sheet per tap (phones refuse a second). If an
+    app refuses the picture, the page says "That app didn't take the
+    picture. Tap share again to send just the link.", and the next tap
+    sends the link alone. If the picture couldn't be made at all, "share"
+    sends the link alone. (Changed 2026-12-05, see
+    [small-known-issues.md](small-known-issues.md).)
+  - The picture is drawn in a background worker where the browser allows
+    it (`share/makePicture.js`, `share/pictureWorker.js`), so the step
+    doesn't freeze; elsewhere on the page as before.
 - **save picture:** downloads the PNG, named from the title
   (`bouquet-from-sam.png`, or `bouquet.png`).
 - **email it:** a `mailto:` link with no address (they choose it in their

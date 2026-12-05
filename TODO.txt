@@ -11,18 +11,11 @@
 [ ] Paste a link in a chat: the preview card shows its picture
 [ ] The cold-build pause on first open (bouquet-format.md)
 
-## Small things noticed, not yet fixed
-[ ] The shared picture is drawn on the main thread when the send step opens
-      (~0.5 s on a desktop); a phone may stutter
-[ ] If the picture can't be made on a phone, "share" stays disabled
-      (copy link and email it still work)
-[ ] Drawing the picture at detail 2 keeps extra flower geometry cached
-[ ] The link-only fallback after a refused picture runs outside the tap,
-      so phones will likely refuse it too
-[ ] A bouquet with no note leaves empty space under it on phones (/b/)
-[ ] The Spotify player starts loading during the assembly
-[ ] npm audit: 4 moderate issues in glob/minimatch via vite-plugin-pwa's
-      build tooling (build time only)
+## Small things noticed
+(All seven from Phases E and F fixed 2026-12-05; see
+docs/architecture/small-known-issues.md.)
+[ ] On a phone: an app that refuses the shared picture shows "Tap share
+      again to send just the link", and the second tap sends the link
 
 ## Content
 [ ] Check the flower and extra meanings against Greenaway's Language of
