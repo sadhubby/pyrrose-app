@@ -7,7 +7,6 @@ import catalog from '../catalog/flowers.json';
 import extrasCatalog from '../catalog/extras.json';
 import { assemblyPlan, revealAt } from '../bouquet/assemble.js';
 import { buildBouquet } from '../bouquet/build.js';
-import { groupObjects } from '../bouquet/groups.js';
 import { createCamera } from '../engine/math.js';
 import { RAMPS } from '../engine/raster.js';
 import { decodeBouquet } from '../share/link.js';
@@ -15,6 +14,7 @@ import { createAsciiView } from '../ui/asciiCanvas.js';
 import { describeBouquet } from '../creator/rules.js';
 import { cardTitle, hideCard, showCard } from './reveal.js';
 import { showNote } from './note.js';
+import { createStrip } from './strip.js';
 
 const catalogs = { flowers: catalog.flowers, extras: extrasCatalog.extras };
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -22,6 +22,9 @@ const main = /** @type {HTMLElement} */ (document.querySelector('.viewer'));
 const canvas = /** @type {HTMLCanvasElement} */ ($('ascii'));
 const card = $('card');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const strip = createStrip({
+  strip: $('strip'), note: $('note'), hint: $('hint'), live: $('strip-live'), a11yList: $('groups-a11y'),
+});
 
 /** @type {ReturnType<typeof createAsciiView> | null} */
 let view = null;
@@ -36,8 +39,13 @@ const sceneAt = (detail) => buildBouquet(bouquet, catalogs, { detail });
 const setState = (s) => { main.dataset.state = s; };
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
-function onTap() {
+/** During the assembly a tap skips to the end; afterwards it selects a flower. */
+function onTap(hit, group) {
   if (main.dataset.state === 'assembling') finishNow?.();
+  else if (main.dataset.state === 'bouquet') strip.onTap(hit, group);
+}
+function onHover(hit, group) {
+  if (main.dataset.state === 'bouquet') strip.onHover(hit, group);
 }
 
 function stopAssembly() {
@@ -68,15 +76,17 @@ function openBouquet(scene, plan) {
       detail: level,
       detailSource: sceneAt,
       onTap,
+      onHover,
       onStats(s) { level = s.detail; },
     });
-    window.__pyrrose = { view };
+    strip.attach(view);
+    window.__pyrrose = { view, strip };
   }
   const assemble = !reducedMotion.matches;
   // The reveal goes in before the first frame, so the whole bouquet never flashes.
   const reveal = revealAt(plan, 0);
   view.setReveal(assemble ? reveal : null);
-  view.setLabels(groupObjects(scene.objects), { draw: false });
+  view.setLabels(strip.setBouquet(scene.objects), { draw: false });
   view.setScene(scene, { reset: true, detail: level, source: sceneAt });
   canvas.setAttribute('aria-label', `A bouquet: ${describeBouquet(bouquet, catalogs)}. Drag to turn it.`);
   // The note takes its space now (invisible until 'bouquet'), so the canvas
@@ -86,6 +96,7 @@ function openBouquet(scene, plan) {
   const finish = () => {
     stopAssembly();
     setState('bouquet');
+    strip.showHint();
     canvas.focus({ preventScroll: true });
   };
   if (!assemble) {

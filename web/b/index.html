@@ -21,6 +21,17 @@
     <canvas id="ascii" tabindex="0" aria-label="ASCII bouquet; drag to turn it"></canvas>
     <ul id="groups-a11y" class="sr-list" aria-label="Flowers in this bouquet"></ul>
     <aside class="side">
+      <p id="hint" class="hint" hidden>tap a flower to see what it means</p>
+      <section id="strip" class="strip" hidden aria-labelledby="strip-name">
+        <div class="strip-head">
+          <h2 id="strip-name"></h2>
+          <button id="strip-close" type="button" aria-label="Close">close</button>
+        </div>
+        <p id="strip-sci" class="sci"></p>
+        <p id="strip-meaning" class="meaning"></p>
+        <p id="strip-general" class="dim"></p>
+      </section>
+      <p id="strip-live" class="sr-only" aria-live="polite"></p>
       <section id="note" class="note" hidden aria-label="Note">
         <p id="note-to" class="dim"></p>
         <p id="note-message" class="message"></p>
