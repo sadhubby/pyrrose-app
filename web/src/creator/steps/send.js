@@ -4,7 +4,7 @@
 // Contract: docs/architecture/bouquet-sharing.md.
 import { validateBouquet } from '../../bouquet/schema.js';
 import { cardTitle } from '../../bouquet/words.js';
-import { bouquetPicture } from '../../share/drawPicture.js';
+import { makePicture } from '../../share/makePicture.js';
 import { encodeBouquet, linksSupported, OLD_BROWSER } from '../../share/link.js';
 import { AFTER_SHARE, EMAIL_HINT, mailtoHref, REFUSED_PICTURE, shareAction, shareText } from '../../share/message.js';
 import { pictureFileName } from '../../share/picture.js';
@@ -166,11 +166,13 @@ export default {
       field.value = '';
       ctx.announce("The link couldn't be made. Try again, or try another browser.");
     });
-    // Drawing takes a moment; let the step show first. The picture must be
-    // ready before "share" is tapped: phones only open the sheet during a tap.
+    // Drawing takes a moment (off the page where it can be); let the step
+    // show first. The picture must be ready before "share" is tapped: phones
+    // only open the sheet during a tap.
+    const drawing = new AbortController();
     setTimeout(() => {
       if (!alive) return;
-      bouquetPicture(bouquet, ctx.catalogs).then((blob) => {
+      makePicture(bouquet, ctx.catalogs, { signal: drawing.signal }).then((blob) => {
         if (!alive) return;
         file = new File([blob], fileName, { type: 'image/png' });
         pictureUrl = URL.createObjectURL(blob);
@@ -181,8 +183,8 @@ export default {
           save.hidden = false;
         }
         ready();
-      }).catch(() => {
-        if (!alive) return;
+      }).catch((e) => {
+        if (!alive || e?.name === 'AbortError') return;
         pictureFailed = true;
         ready();
         ctx.announce("The picture couldn't be made. The link still works.");
@@ -190,6 +192,7 @@ export default {
     }, 0);
     return () => {
       alive = false;
+      drawing.abort();
       if (pictureUrl) URL.revokeObjectURL(pictureUrl);
     };
   },
