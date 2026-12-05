@@ -14,12 +14,6 @@ backend/supabase/.branches/
 # Node
 node_modules/
 
-# Flutter/Dart tooling outside app/ (app/.gitignore covers the rest;
-# note: app/pubspec.lock IS committed — apps pin their deps)
-.dart_tool/
-.packages
-build/
-
 # Logs
 *.log
 

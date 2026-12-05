@@ -1,69 +1,85 @@
 # Pyrrose
 
-Compose bouquets of stylized, boxy 3D flowers on your phone — share them as
-links. The recipient opens the link in a browser, orbits the bouquet, and taps
-each flower to see its name, scientific name, and meaning.
+Make a bouquet and send it. The person you send it to opens a link and finds
+it waiting as live 3D ASCII art: they can turn it, zoom in, and tap any
+flower to read what it means. A note and a Spotify song can go with it.
+
+**Live:** https://sadhubby.github.io/pyrrose-app/
+
+## How it works
+
+- **The creator** (`/create/`) is a phone-first web app you can install to
+  your home screen. You pick a shape (round, posy, cascade or Biedermeier),
+  flowers and colours, greenery and trailing vines, a wrap, a ribbon and
+  accents, then add a note and a song.
+- **Sending** packs the whole bouquet into the link itself, after the `#`.
+  There is no server and no account. On a phone, "share" sends the link with
+  a picture of the bouquet; "email it" opens your own mail app.
+- **The recipient page** (`/b/#…`) shows a card ("A bouquet from Sam"), then
+  the bouquet assembles stem by stem. Tap a flower for its name and meaning
+  ("Yellow tulips signify cheerful thoughts. Tulips in general represent
+  perfect love.").
+- **The engine** draws each flower from a small math recipe, sampled to
+  points and shaded into coloured characters with a depth buffer (the
+  donut.c technique). It doesn't touch the DOM, so it also runs in Node.
+
+Anyone with a link can read its note, so the creator says so before you
+send.
 
 ## Repository layout
 
 ```
 pyrrose-app/
-├── app/                           # Flutter client (Android first, iOS later)
-│   ├── assets/catalog/flowers.json# canonical flower geometry + meanings
-│   ├── assets/models/             # glTF/GLB models (source/ holds the originals)
-│   └── lib/
-│       ├── core/                  # config, theme, routing
-│       ├── features/              # builder, catalog, sharing logic
-│       ├── state/                 # Riverpod providers/controllers
-│       └── views/                 # screens (home, builder canvas, share)
-├── viewer/                        # static Three.js page recipients open
-│   ├── index.html
-│   ├── src/                       # scene, flower spec parser, styles
-│   └── data/                      # synced catalog (see tool/sync_catalog.dart)
-├── backend/                       # Supabase schema (no server code)
-│   └── supabase/migrations/
-└── tool/                          # dev scripts
+├── web/                     # the app: Vite multi-page site, vanilla JS
+│   ├── index.html           # landing
+│   ├── create/  b/  lab/    # creator, recipient page, engine lab
+│   ├── public/              # icons and the link-preview card picture
+│   ├── scripts/             # bench and build helpers
+│   ├── src/
+│   │   ├── engine/          # DOM-free ASCII renderer
+│   │   ├── flowers/ extras/ # one recipe per flower, greenery, wrap, ribbon…
+│   │   ├── bouquet/         # schema, arrangement, assembly, words
+│   │   ├── catalog/         # flowers.json, extras.json (meanings, colours)
+│   │   ├── share/           # link packing, the shared picture, email text
+│   │   ├── creator/ viewer/ # the two pages
+│   │   └── ui/              # the canvas view (orbit, zoom, move, tap)
+│   └── test/                # Vitest, with ASCII snapshots
+├── backend/                 # Supabase schema, for the backend "later"
+├── docs/                    # architecture, guides, session notes
+└── .github/workflows/       # publishes web/ to GitHub Pages
 ```
-
-Flowers come in three shapes, all listed in `flowers.json` and rendered twice —
-by `flutter_scene` in the app and by Three.js in the viewer:
-
-- **box-part specs** — a list of coloured boxes, the procedural fallback.
-- **procedural builders** — code that assembles a flower from primitives,
-  keyed by the `procedural` field (currently the tulip).
-- **glTF models** — a `.glb` file plus the scale and offset that place it,
-  e.g. the goxel-authored voxel rose in `app/assets/models/`.
-
-Models are baked to a vertex-colour `.glb` by `tool/gltf_to_glb.mjs`, which
-fixes goxel's palette-grid mismatch (its UVs and its palette texture disagree,
-so every renderer samples the wrong colour) by baking the palette into
-`COLOR_0` and dropping the texture.
 
 ## Development
 
 ```sh
-cd app && flutter run -d chrome        # app on Chrome (or -d <android-device>)
-cd viewer && npm run dev               # viewer at http://localhost:4173
-dart run tool/sync_catalog.dart        # re-sync catalog + models into viewer after edits
-flutter analyze                        # from app/
+cd web
+npm install
+npm run dev        # http://localhost:4173 (also on your LAN)
+npm test           # Vitest; npx vitest -u accepts new ASCII snapshots
+npm run bench      # render-time benchmark
+npm run build && npx vite preview --port 4180   # the built site, offline and install
 ```
 
-Re-authoring a model from a goxel export:
+Every merge to `main` that touches `web/` tests, builds and publishes the
+site (`.github/workflows/pages.yml`). The build reads the site's address
+from `SITE_URL`; it sets the page path and the link-preview picture.
 
-```sh
-cd tool && npm install
-node tool/gltf_to_glb.mjs app/assets/models/source/rose.gltf app/assets/models/rose.glb --validate
-```
+## Phases
 
-Android builds need Flutter GPU, already enabled in the manifest; for CLI runs
-use `flutter run --enable-flutter-gpu`.
+| Phase | | Status |
+| :- | :- | :- |
+| A, A2 | ASCII engine and quality pass | done |
+| B | Bouquets: 8 flowers, 4 shapes, extras | done |
+| C | Labels and the info card (lab) | done |
+| D | Creator PWA and the share link | done |
+| E | Recipient page | done |
+| F | Sharing as a picture, "email it", preview card | done |
+| G | Online at GitHub Pages | done |
+| Later | Backend: short links, emails sent by Pyrrose | not started |
 
-## Roadmap
+Plan and decisions: [docs/architecture/ascii-bouquet.md](docs/architecture/ascii-bouquet.md).
 
-- [x] Phase 1 — repository layout & scaffolding
-- [x] Phase 2 — flower catalog + flutter_scene renderer + tap-picking
-- [x] Phase 2b — 3D model assets: glTF → .glb pipeline, model-backed flowers
-- [ ] Phase 3 — builder UI (slot ring, customizer, local save, share)
-- [ ] Phase 4 — Three.js viewer (orbit, tap → info card, sample data)
-- [ ] Phase 5 — Supabase go-live + GitHub Pages hosting
-- [ ] Phase 6 — voice/video/Spotify attachments, auth, Blender authoring, iOS
+## History
+
+Pyrrose began as a Flutter app with 3D models, a three.js viewer and a
+glTF pipeline. That work is kept under the `pre-ascii-pivot` tag.

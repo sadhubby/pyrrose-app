@@ -28,6 +28,10 @@ const previewCards = () => ({
 });
 
 export default defineConfig({
+  // The site's path, from its address: /pyrrose-app/ on GitHub Pages, / for
+  // local builds or a domain's root. (A relative base breaks the PWA's
+  // manifest and service worker links on /create/ and /b/.)
+  base: process.env.SITE_URL ? new URL(process.env.SITE_URL).pathname : '/',
   server: { port: 4173 },
   preview: { port: 4173 },
   build: {
