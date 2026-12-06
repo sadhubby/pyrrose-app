@@ -16,8 +16,8 @@ const SHOOT_R = 0.008;
 
 export function ruscusPalette() {
   const p = [];
-  p[PAL.leaf] = [58, 112, 64];
-  p[PAL.leafGloss] = [88, 142, 86]; // the glossy leaves catch more light
+  p[PAL.leaf] = [72, 134, 70];
+  p[PAL.leafGloss] = [118, 172, 104]; // the glossy leaves catch more light
   p[PAL.stem] = [96, 122, 74];
   return p;
 }
@@ -36,12 +36,12 @@ export function buildRuscus(cloud, {
 
   // A main shoot that leans a little and 1–2 side shoots arching outward.
   const lean = rng.range(0, Math.PI * 2);
-  const shoots = [{ dir: normalize([Math.sin(lean) * 0.25, 1, Math.cos(lean) * 0.25]), len: 0.6, droop: 0.12, from: [0, 0, 0] }];
+  const shoots = [{ dir: normalize([Math.sin(lean) * 0.25, 1, Math.cos(lean) * 0.25]), len: 0.7, droop: 0.12, from: [0, 0, 0] }];
   const sides = rng.int(1, 2);
   for (let i = 0; i < sides; i++) {
     const yaw = lean + Math.PI + i * 2.2 + rng.jitter(0.4);
     const out = [Math.sin(yaw), 0, Math.cos(yaw)];
-    shoots.push({ dir: normalize(add(scale(out, 0.8 + rng.jitter(0.15)), [0, 1, 0])), len: 0.45 * (1 + rng.jitter(0.15)), droop: 0.3, from: [0, 0.04 + i * 0.05, 0] });
+    shoots.push({ dir: normalize(add(scale(out, 0.8 + rng.jitter(0.15)), [0, 1, 0])), len: 0.55 * (1 + rng.jitter(0.15)), droop: 0.3, from: [0, 0.04 + i * 0.05, 0] });
   }
 
   for (const s of shoots) {
@@ -49,13 +49,13 @@ export function buildRuscus(cloud, {
     tube(cloud, curve, (u) => SHOOT_R * (1 - 0.5 * u), steps(s.len, detail), ringSteps(SHOOT_R, detail), stemTag);
     // The frond's plane: the shoot and a sideways direction across it.
     const across = normalize(cross(s.dir, [Math.sin(lean + 1.3), 0, Math.cos(lean + 1.3)]));
-    const n = rng.int(8, 12);
+    const n = rng.int(7, 10);
     for (let k = 0; k < n; k++) {
       const u = 0.18 + (0.8 * k) / (n - 1) + rng.jitter(0.02);
       const at = curve(Math.min(1, u));
       const tangent = normalize(add(curve(Math.min(1, u + 0.02)), scale(curve(Math.max(0, u - 0.02)), -1)));
       const side = k % 2 ? 1 : -1;
-      const len = (0.12 - 0.04 * u) * (1 + rng.jitter(0.12));
+      const len = (0.17 - 0.05 * u) * (1 + rng.jitter(0.12));
       const grow = normalize(add(scale(tangent, 0.75), scale(across, side * (0.85 + rng.jitter(0.15)))));
       const face = normalize(cross(tangent, across));
       const fn = sheet({ length: len, width: len * 0.42, widestAt: 0.4, fullness: 0.55, cup: 0.1, curl: 0.08 });

@@ -14,11 +14,11 @@ export const PAL = Object.freeze({ floret: 1, floretDeep: 2, centre: 3, wing: 4,
 const RADIUS = 0.014;
 const BRANCH_R = 0.007;
 const WING = 0.022; // the wing's width
-const FLORET = 0.017;
+const FLORET = 0.021;
 
 export function staticePalette() {
   const p = [];
-  p[PAL.floret] = [150, 104, 196];
+  p[PAL.floret] = [160, 108, 214];
   p[PAL.floretDeep] = [118, 78, 170]; // papery calyces vary in depth
   p[PAL.centre] = [246, 244, 236];
   p[PAL.wing] = [108, 140, 92];
@@ -37,7 +37,7 @@ export function buildStatice(cloud, {
   // A flat-topped cluster of florets around `top`, facing up.
   const cluster = (top) => {
     const n = rng.int(10, 16);
-    const spread = 0.06 + rng.jitter(0.01);
+    const spread = 0.085 + rng.jitter(0.01);
     for (let k = 0; k < n; k++) {
       const r = spread * Math.sqrt((k + 0.5) / n);
       const a = k * GOLDEN;
@@ -53,7 +53,7 @@ export function buildStatice(cloud, {
   for (let i = 0; i < branches; i++) {
     const yaw = i * GOLDEN + rng.jitter(0.3);
     const dir = growDirection(yaw, (i === 0 ? rng.range(0, 10) : rng.range(22, 48)) * DEG);
-    const len = rng.range(0.2, 0.3);
+    const len = rng.range(0.28, 0.4);
     const along = (u) => scale(dir, len * u);
     tube(cloud, along, (u) => BRANCH_R * (1 - 0.3 * u), steps(len, detail), ringSteps(BRANCH_R, detail), stemTag);
     // The wing: a narrow wavy ribbon in the plane across the branch.

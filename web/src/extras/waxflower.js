@@ -12,12 +12,12 @@ export const PAL = Object.freeze({ petal: 1, centre: 2, bud: 3, needle: 4, stem:
 
 const RADIUS = 0.013;
 const BRANCH_R = 0.006;
-const PETAL = 0.022;
+const PETAL = 0.03;
 
 export function waxflowerPalette() {
   const p = [];
-  p[PAL.petal] = [244, 196, 210];
-  p[PAL.centre] = [196, 92, 120]; // the deeper, nectar-rich centre
+  p[PAL.petal] = [250, 214, 226];
+  p[PAL.centre] = [176, 64, 104]; // the deeper, nectar-rich centre
   p[PAL.bud] = [226, 150, 172];
   p[PAL.needle] = [96, 132, 88];
   p[PAL.stem] = [124, 96, 78]; // woody
@@ -41,7 +41,7 @@ export function buildWaxflower(cloud, {
       const px = composeXf(xf, placement({ yaw: turn + k * 72 * DEG, tilt: (70 + rng.jitter(8)) * DEG, r0: 0.003 }));
       surface(cloud, petal, steps(PETAL, fine), steps(PETAL, fine), petalTag, px);
     }
-    sphere(cloud, [0, 0.003, 0], 0.008, steps(0.02, fine), { pal: PAL.centre, part: PART.center, obj }, xf);
+    sphere(cloud, [0, 0.004, 0], 0.011, steps(0.02, fine), { pal: PAL.centre, part: PART.center, obj }, xf);
   };
   const cluster = (at, out) => {
     const n = rng.int(3, 6);
@@ -70,8 +70,8 @@ export function buildWaxflower(cloud, {
   const branches = rng.int(4, 6);
   for (let i = 0; i < branches; i++) {
     const yaw = i * GOLDEN + rng.jitter(0.3);
-    const dir = growDirection(yaw, rng.range(12, 50) * DEG);
-    const len = rng.range(0.2, 0.34);
+    const dir = growDirection(yaw, rng.range(8, 34) * DEG);
+    const len = rng.range(0.6, 0.85);
     const end = add([0, 0, 0], scale(dir, len));
     tube(cloud, (u) => scale(dir, len * u), (u) => BRANCH_R * (1 - 0.4 * u), steps(len, detail), ringSteps(BRANCH_R, detail), stemTag);
     needles([0, 0, 0], dir, len);
