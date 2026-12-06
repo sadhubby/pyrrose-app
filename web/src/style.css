@@ -4,8 +4,26 @@
   --dim: #8a7f75;
   --line: #2c2622;
   --accent: #e0344f;
+  --title: #f0e4ce;   /* names and headings */
+  --gold: #c9a868;    /* meanings and hints */
+  --bright: #fff4dc;  /* legend numbers */
+  --veil: 20 17 15;   /* panels over the bouquet, as rgb(var(--veil) / a) */
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   color-scheme: dark;
+}
+
+/* Cream paper (docs/architecture/cream-paper-theme.md): ink on paper. */
+:root[data-paper="cream"] {
+  --bg: #f2ead9;
+  --ink: #3b3a2c;
+  --dim: #857a64;
+  --line: #d8cbb1;
+  --accent: #b8283f;
+  --title: #2f2e22;
+  --gold: #8a6a1f;
+  --bright: #2f2e22;
+  --veil: 242 234 217;
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; margin: 0; }
@@ -58,7 +76,7 @@ body { font: 13px/1.4 var(--mono); }
   overflow: auto;
   margin: 0;
   padding: 10px 12px;
-  background: rgb(20 17 15 / 0.92);
+  background: rgb(var(--veil) / 0.92);
   border-left: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
   font-size: 12px;
@@ -110,8 +128,8 @@ button[aria-pressed="true"] { border-color: var(--ink); }
   text-align: left;
   padding: 4px 2px;
 }
-.legend .num { display: inline-block; min-width: 2.4ch; color: #fff4dc; font-weight: 600; }
-.legend .meaning { color: #c9a868; }
+.legend .num { display: inline-block; min-width: 2.4ch; color: var(--bright); font-weight: 600; }
+.legend .meaning { color: var(--gold); }
 .legend button.dim, .legend button.dim .num, .legend button.dim .meaning { color: var(--dim); }
 
 /* The same list for screen readers; it shows itself when a key moves focus into it. */
@@ -121,7 +139,7 @@ button[aria-pressed="true"] { border-color: var(--ink); }
   justify-self: start;
   list-style: none;
   padding: 8px 12px;
-  background: rgb(20 17 15 / 0.94);
+  background: rgb(var(--veil) / 0.94);
   border: 1px solid var(--line);
 }
 .sr-list:not(:focus-within) {
@@ -139,15 +157,15 @@ button[aria-pressed="true"] { border-color: var(--ink); }
   width: min(320px, calc(100% - 32px));
   padding: 16px 18px 12px;
   color: var(--ink);
-  background: rgb(20 17 15 / 0.96);
+  background: rgb(var(--veil) / 0.96);
   border: 1px solid var(--dim);
   border-radius: 6px;
   font: 13px/1.5 var(--mono);
 }
 .info::backdrop { background: transparent; }
-.info h2 { font-size: 16px; color: #f0e4ce; }
+.info h2 { font-size: 16px; color: var(--title); }
 .info .sci { font-style: italic; color: var(--dim); margin-bottom: 8px; }
-.info .meaning { color: #c9a868; font-size: 14px; }
+.info .meaning { color: var(--gold); font-size: 14px; }
 .info #info-general { margin-top: 4px; }
 .info button { margin-top: 12px; }
 

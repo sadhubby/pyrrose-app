@@ -43,6 +43,14 @@ describe('draft store', () => {
     expect(createDraftStore({ storage, catalogs }).get()).toEqual(store.get());
   });
 
+  it('keeps the cream paper choice in the draft', () => {
+    const storage = memoryStorage();
+    const store = createDraftStore({ storage, catalogs });
+    store.update((d) => { d.bouquet.paper = 'cream'; });
+    store.flush();
+    expect(createDraftStore({ storage, catalogs }).get().bouquet.paper).toBe('cream');
+  });
+
   it('flush saves at once', () => {
     const storage = memoryStorage();
     const store = createDraftStore({ storage, catalogs });

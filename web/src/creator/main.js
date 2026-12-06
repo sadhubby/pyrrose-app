@@ -9,6 +9,8 @@ import { validateBouquet } from '../bouquet/schema.js';
 import { createCamera } from '../engine/math.js';
 import { RAMPS } from '../engine/raster.js';
 import { createAsciiView } from '../ui/asciiCanvas.js';
+import { paperOf } from '../engine/paper.js';
+import { applyPaper } from '../ui/paper.js';
 import { createDraftStore } from './draft.js';
 import { blocker, describeBouquet } from './rules.js';
 import shape from './steps/shape.js';
@@ -38,6 +40,9 @@ const next = /** @type {HTMLButtonElement} */ ($('next'));
 let storage;
 try { storage = window.localStorage; } catch { storage = { getItem: () => null, setItem() {} }; }
 const store = createDraftStore({ storage, catalogs });
+/** The paper the page and preview are on: the draft's choice. */
+let paper = paperOf(store.get().bouquet);
+applyPaper(paper);
 addEventListener('pagehide', () => store.flush());
 
 // ---- preview --------------------------------------------------------------------
@@ -52,6 +57,7 @@ const view = createAsciiView(canvas, {
   ...first,
   camera: createCamera({ yaw: 0.6, pitch: 0.42 }),
   ramp: RAMPS.classic,
+  paper,
   detail: level,
   detailSource: sceneAt,
   onStats(s) { level = s.detail; },
@@ -154,6 +160,31 @@ function renderStep(d) {
   if (typeof done === 'function') cleanup.push(done);
   if (moved) title.focus();
 }
+
+// ---- paper ------------------------------------------------------------------------
+
+const paperInputs = /** @type {NodeListOf<HTMLInputElement>} */ (document.querySelectorAll('#paper input'));
+for (const input of paperInputs) {
+  input.checked = input.value === paper;
+  input.onchange = () => store.update((d) => {
+    if (input.value === 'cream') d.bouquet.paper = 'cream';
+    else delete d.bouquet.paper;
+  });
+}
+store.subscribe((d) => {
+  const next = paperOf(d.bouquet);
+  if (next === paper) return;
+  paper = next;
+  applyPaper(paper);
+  view.setPaper(paper);
+  for (const input of paperInputs) input.checked = input.value === paper;
+  // The shape step drew its thumbnails, and the send step its link and
+  // picture, on the old paper: draw them again.
+  if (['shape', 'send'].includes(STEPS[d.step].id)) {
+    openStep = -1;
+    renderStep(d);
+  }
+});
 
 back.onclick = () => go(store.get().step - 1);
 next.onclick = () => go(store.get().step + 1);
