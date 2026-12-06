@@ -75,6 +75,8 @@ function stopAssembly() {
 }
 
 function showProblem(reason) {
+  // No bouquet, so no sender's paper: night, as if the page had just opened.
+  setPaper('night');
   hideCard(card);
   setState('problem');
   $('problem').hidden = false;

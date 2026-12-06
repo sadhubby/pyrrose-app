@@ -315,7 +315,8 @@ worst case, every object checked and whole, which the mode-0 rule avoids.
 The page opens on the bouquet's paper (night or cream), card included.
 A "cream paper · night" switch beside "make your own bouquet" changes it
 for this visit only; nothing is stored, so each bouquet opens as its
-sender chose. See `cream-paper-theme.md`.
+sender chose. A link that can't be opened always shows on night, even
+after a cream bouquet in the same tab. See `cream-paper-theme.md`.
 
 ### Still open
 
