@@ -126,6 +126,8 @@ function bouquetAt(level) {
 const first = sceneAt(state.level);
 if (first.color) state.colorId = first.color.id;
 const view = createAsciiView(canvas, {
+  // ?paper=cream draws on cream paper, for tuning the cream inks.
+  paper: params.get('paper') === 'cream' ? 'cream' : 'night',
   ...first,
   camera: createCamera({ yaw: num('yaw', 0.6), pitch: num('pitch', 0.42) }),
   ramp: RAMPS[state.ramp],

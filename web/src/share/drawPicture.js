@@ -7,7 +7,8 @@ import { cardTitle } from '../bouquet/words.js';
 import { DETAIL_LEVELS, POINT_BUDGET } from '../engine/detail.js';
 import { createCamera, frameDistance } from '../engine/math.js';
 import { buildPaletteCss, charAt, createGrid, hexToRgb, RAMPS, render } from '../engine/raster.js';
-import { BACKGROUND, FONT_FAMILY } from '../ui/asciiCanvas.js';
+import { FONT_FAMILY } from '../ui/asciiCanvas.js';
+import { PAPERS, paperOf } from '../engine/paper.js';
 import { fitTitleSize, framingFactor, inkBox, pictureLayout, placeBouquet } from './picture.js';
 
 /** The recipient page's opening angle. */
@@ -19,8 +20,11 @@ const DETAIL = 2;
 const START_ZOOM = 0.85;
 /** At most this many re-renders to bring the outline to its size. */
 const FRAMING_STEPS = 4;
-const TITLE_COLOUR = '#f0e4ce';
-const FOOTER_COLOUR = '#7d7266';
+/** The title and the small "pyrrose" under the bouquet, per paper. */
+const TEXT = {
+  night: { title: '#f0e4ce', footer: '#7d7266' },
+  cream: { title: '#3b3a2c', footer: '#8a7f6a' },
+};
 
 /**
  * The scene at detail 2, or the highest level below it that stays under the
@@ -54,10 +58,10 @@ function drawCells(ctx, grid, palette, { ox, oy }, cellW, cellH) {
 }
 
 /** The x of the middle of the drawn pixels in the band, weighted by how far each is from the background. */
-function pixelInkX(ctx, band) {
+function pixelInkX(ctx, band, background) {
   const w = band.right - band.left, h = band.bottom - band.top;
   const { data } = ctx.getImageData(band.left, band.top, w, h);
-  const [br, bg, bb] = hexToRgb(BACKGROUND);
+  const [br, bg, bb] = hexToRgb(background);
   let sum = 0, weight = 0;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -81,7 +85,9 @@ export function drawBouquetPicture(canvas, bouquet, catalogs, { width = 1080, he
   canvas.width = width;
   canvas.height = height;
   const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d', { willReadFrequently: true }));
-  ctx.fillStyle = BACKGROUND;
+  const paper = paperOf(bouquet);
+  const { background } = PAPERS[paper];
+  ctx.fillStyle = background;
   ctx.fillRect(0, 0, width, height);
   ctx.textBaseline = 'top';
 
@@ -111,16 +117,16 @@ export function drawBouquetPicture(canvas, bouquet, catalogs, { width = 1080, he
 
   if (box) {
     const placed = placeBouquet(box, cellW, cellH, band);
-    const palette = buildPaletteCss(scene.palette);
+    const palette = buildPaletteCss(scene.palette, { paper });
     drawCells(ctx, grid, palette, placed, cellW, cellH);
     // Thin and dim characters carry less ink than cells count for, so move
     // the bouquet until the drawn pixels themselves sit on the middle,
     // still keeping the outline inside the band.
-    const dx = (band.left + band.right) / 2 - pixelInkX(ctx, band);
+    const dx = (band.left + band.right) / 2 - pixelInkX(ctx, band, background);
     const left = placed.ox + box.c0 * cellW, right = placed.ox + (box.c1 + 1) * cellW;
     const shift = Math.min(band.right - right, Math.max(band.left - left, dx));
     if (Math.abs(shift) >= 1) {
-      ctx.fillStyle = BACKGROUND;
+      ctx.fillStyle = background;
       ctx.fillRect(band.left, band.top, band.right - band.left, band.bottom - band.top);
       drawCells(ctx, grid, palette, { ox: placed.ox + shift, oy: placed.oy }, cellW, cellH);
     }
@@ -134,10 +140,10 @@ export function drawBouquetPicture(canvas, bouquet, catalogs, { width = 1080, he
   }, title, band.right - band.left, layout.titleSize);
   ctx.textAlign = 'center';
   ctx.font = titleFont(size);
-  ctx.fillStyle = TITLE_COLOUR;
+  ctx.fillStyle = TEXT[paper].title;
   ctx.fillText(title, width / 2, layout.titleY);
   ctx.font = `${layout.footerSize}px ${FONT_FAMILY}`;
-  ctx.fillStyle = FOOTER_COLOUR;
+  ctx.fillStyle = TEXT[paper].footer;
   ctx.fillText('pyrrose', width / 2, layout.footerY);
 }
 
