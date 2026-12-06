@@ -28,8 +28,10 @@ const TRACK_ID = /^[A-Za-z0-9]{22}$/;
 const HEX = /^#[0-9a-f]{6}$/i;
 const TOP_KEYS = [
   'version', 'layoutVersion', 'seed', 'shape', 'stems', 'filler', 'greenery',
-  'trailing', 'wrap', 'ribbon', 'accents', 'note', 'song',
+  'trailing', 'wrap', 'ribbon', 'accents', 'note', 'song', 'paper',
 ];
+/** Night is the default and is never written, so dark bouquets' links stay as they were. */
+const PAPERS = ['cream', 'night'];
 
 /**
  * @typedef {{ path: string, message: string }} BouquetError
@@ -49,6 +51,7 @@ const TOP_KEYS = [
  * @property {string[]} accents          accent ids, each at most once
  * @property {{ to?: string, from?: string, message?: string }} [note]
  * @property {{ spotifyTrackId: string }} [song]
+ * @property {'cream'} [paper]  cream paper; absent means night
  *
  * @typedef {{ id: string, name?: string, colors: { id: string }[] }} FlowerEntry
  * @typedef {{ id: string, name?: string, kind: string, defaultColor?: string, styles?: string[] }} ExtraCatalogEntry
@@ -106,6 +109,8 @@ export function validateBouquet(input, { flowers, extras }, { randomSeed = defau
   const ribbon = finishing(input.ribbon, 'ribbon', { id: 'satin', style: 'bow' }, extras, fail);
   const note = noteOf(input.note, fail);
   const song = songOf(input.song, fail);
+  const paper = input.paper === undefined ? 'night' : input.paper;
+  if (!PAPERS.includes(paper)) fail('paper', 'must be cream or night');
 
   if (errors.length) return { ok: false, bouquet: null, errors };
   /** @type {Bouquet} */
@@ -114,6 +119,7 @@ export function validateBouquet(input, { flowers, extras }, { randomSeed = defau
     trailing, wrap, ribbon, accents,
     ...(note && { note }),
     ...(song && { song }),
+    ...(paper === 'cream' && { paper }),
   };
   return { ok: true, bouquet, errors: [] };
 }
