@@ -4,6 +4,7 @@
 // `resolveCells` (glyph.js) turns each block of samples into one character
 // cell. Characters and colours are derived from the grid at draw/export time.
 // No DOM.
+import { fromPaper, inkOf } from './paper.js';
 import { makeView, NEAR, normalize } from './math.js';
 import { resolveCells } from './glyph.js';
 import { DIM, HIGHLIGHT, LABEL_STYLE } from './labels.js';
@@ -319,14 +320,22 @@ export const COOL_TINT = Object.freeze([0.82, 0.88, 1.08]);
 /**
  * CSS colour for every colour key. Darker shades fade the base colour toward
  * black but never fully, so dim characters stay readable on a dark page, and
- * (with `cool`) drift toward a cool tint the way real shadows do.
+ * (with `cool`) drift toward a cool tint the way real shadows do. On cream
+ * paper each colour becomes its ink (`inkOf`) and shadows fade toward the
+ * paper instead.
  * @param {Array<number[] | null>} palette rgb per palette index
+ * @param {{ cool?: boolean, paper?: import('./paper.js').Paper }} [o]
  * @returns {string[]}
  */
-export function buildPaletteCss(palette, { cool = true } = {}) {
+export function buildPaletteCss(palette, { cool = true, paper = 'night' } = {}) {
   const out = new Array(palette.length * SHADES).fill('#000');
   palette.forEach((rgb, p) => {
     if (!rgb) return;
+    if (paper === 'cream') {
+      const ink = inkOf(rgb);
+      for (let s = 0; s < SHADES; s++) out[p * SHADES + s] = css(fromPaper(ink, CREAM_SHADE_MIN + (1 - CREAM_SHADE_MIN) * (s / (SHADES - 1))));
+      return;
+    }
     for (let s = 0; s < SHADES; s++) {
       const t = s / (SHADES - 1);
       const f = 0.25 + 0.75 * t;
@@ -341,6 +350,9 @@ export function buildPaletteCss(palette, { cool = true } = {}) {
   return out;
 }
 
+/** On cream, the darkest shade is this far from the paper toward the ink. */
+const CREAM_SHADE_MIN = 0.6;
+
 /** The page background the dim colours fade toward. */
 const BG = [20, 17, 15];
 const fade = (rgb, k) => rgb.map((c, i) => Math.round(BG[i] + (c - BG[i]) * k));
@@ -351,7 +363,11 @@ const css = ([r, g, b]) => `rgb(${r},${g},${b})`;
  * bouquet keeps its shape but steps back.
  * @returns {string[]}
  */
-export function buildDimCss() {
+export function buildDimCss(paper = 'night') {
+  if (paper === 'cream') {
+    const top = [176, 166, 150];
+    return Array.from({ length: SHADES }, (_, s) => css(fromPaper(top, CREAM_SHADE_MIN + (1 - CREAM_SHADE_MIN) * (s / (SHADES - 1)))));
+  }
   const top = [92, 84, 76];
   return Array.from({ length: SHADES }, (_, s) => css(fade(top, 0.25 + 0.75 * (s / (SHADES - 1)))));
 }

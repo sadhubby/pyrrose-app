@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createCamera, frameDistance } from '../src/engine/math.js';
 import { createCloud, sphere, surface } from '../src/engine/sample.js';
 import {
-  RAMPS, buildPaletteCss, createGrid, hexToRgb, hitTest, rampChar, render, SHADES,
+  RAMPS, buildDimCss, buildPaletteCss, createGrid, hexToRgb, hitTest, rampChar, render, SHADES,
 } from '../src/engine/raster.js';
 import { steps } from '../src/flowers/parts.js';
 import { requiredDetail } from '../src/engine/detail.js';
@@ -191,5 +191,25 @@ describe('partial reveal', () => {
     r.mode[1] = 0;
     r.limit[1] = -Infinity;
     expect(cellsOf(draw(r), 1)).toBe(cellsOf(draw(null), 1));
+  });
+});
+
+describe('cream paper', () => {
+  const PAL = [null, [200, 40, 60], [242, 240, 234]];
+  const rgbOf = (css) => css.match(/\d+/g).map(Number);
+  const dist = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+  it('leaves the night palette exactly as before', () => {
+    expect(buildPaletteCss(PAL, { paper: 'night' })).toEqual(buildPaletteCss(PAL));
+    expect(buildDimCss('night')).toEqual(buildDimCss());
+  });
+  it('fades cream shadows toward the paper', () => {
+    const css = buildPaletteCss(PAL, { paper: 'cream' });
+    const cream = hexToRgb('#f2ead9');
+    expect(dist(rgbOf(css[1 * SHADES]), cream)).toBeLessThan(dist(rgbOf(css[1 * SHADES + SHADES - 1]), cream));
+  });
+  it('dims toward the paper on cream', () => {
+    const dim = buildDimCss('cream');
+    const cream = hexToRgb('#f2ead9');
+    expect(dist(rgbOf(dim[0]), cream)).toBeLessThan(dist(rgbOf(dim[SHADES - 1]), cream));
   });
 });

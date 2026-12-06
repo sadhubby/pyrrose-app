@@ -8,9 +8,11 @@ import extrasCatalog from '../catalog/extras.json';
 import { assemblyPlan, revealAt } from '../bouquet/assemble.js';
 import { buildBouquet } from '../bouquet/build.js';
 import { createCamera } from '../engine/math.js';
+import { paperOf } from '../engine/paper.js';
 import { RAMPS } from '../engine/raster.js';
 import { decodeBouquet } from '../share/link.js';
 import { createAsciiView } from '../ui/asciiCanvas.js';
+import { applyPaper } from '../ui/paper.js';
 import { describeBouquet } from '../creator/rules.js';
 import { cardTitle, hideCard, showCard } from './reveal.js';
 import { hasNote, loadPlayer, showNote } from './note.js';
@@ -32,11 +34,24 @@ let bouquet = null;
 let level = 1;
 let loading = 0;
 let frame = 0;
+/** The paper on show: the sender's choice, or the reader's for this visit (never stored). */
+let paper = 'night';
 /** Ends the running assembly early (a tap), or null when none is running. */
 let finishNow = null;
 
 const sceneAt = (detail) => buildBouquet(bouquet, catalogs, { detail });
 const setState = (s) => { main.dataset.state = s; };
+const paperInputs = /** @type {NodeListOf<HTMLInputElement>} */ (document.querySelectorAll('#paper input'));
+
+/** Puts the page, the card and the bouquet on `next`. */
+function setPaper(next) {
+  paper = next;
+  applyPaper(paper);
+  view?.setPaper(paper);
+  for (const input of paperInputs) input.checked = input.value === paper;
+}
+for (const input of paperInputs) input.onchange = () => setPaper(input.value === 'cream' ? 'cream' : 'night');
+
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
 /** During the assembly a tap skips to the end; afterwards it selects a flower. */
@@ -74,6 +89,7 @@ function openBouquet(scene, plan) {
       ...scene,
       camera: createCamera({ yaw: 0.6, pitch: 0.42 }),
       ramp: RAMPS.classic,
+      paper,
       detail: level,
       detailSource: sceneAt,
       onTap,
@@ -135,6 +151,8 @@ async function load() {
     return;
   }
   bouquet = r.bouquet;
+  // Each bouquet opens on the paper its sender chose, card included.
+  setPaper(paperOf(bouquet));
   $('problem').hidden = true;
   $('note').hidden = true;
   setState('card');

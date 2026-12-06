@@ -13,9 +13,11 @@ import {
   createLabelState, DESKTOP_MIN_COLS, GUTTER, layoutLabels, overlayHit,
 } from '../engine/labels.js';
 import { toText } from '../engine/export.js';
+import { PAPERS } from '../engine/paper.js';
 
 export const FONT_FAMILY = 'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
-export const BACKGROUND = '#14110f';
+/** The night background (the default paper). */
+export const BACKGROUND = PAPERS.night.background;
 
 const ORBIT_SPEED = 0.008; // radians per CSS pixel dragged
 const INERTIA_DAMPING = 5; // 1/s: a flick coasts for roughly 1/5 s worth of its speed
@@ -26,7 +28,6 @@ const AUTO_ROTATE = 0.25; // radians per second
 const TAP_SLOP = 6; // CSS px a pointer may move and still count as a tap
 
 const overlayChar = (code) => String.fromCharCode(code);
-const dimCss = buildDimCss();
 const overlayCss = buildOverlayCss();
 
 /**
@@ -46,6 +47,7 @@ const overlayCss = buildOverlayCss();
  * @param {(level: number) => object} [o.detailSource] rebuilds the scene at a detail level
  * @param {number} [o.detail] detail level the initial scene was built at (default 1)
  * @param {number} [o.detailBias] multiplies the detail zoom asks for (default 1)
+ * @param {import('../engine/paper.js').Paper} [o.paper] what the bouquet is drawn on (default night)
  */
 export function createAsciiView(canvas, o) {
   const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d', { alpha: false }));
@@ -56,7 +58,9 @@ export function createAsciiView(canvas, o) {
   let palette = o.palette;
   let ramp = o.ramp ?? RAMPS.classic;
   let renderOptions = o.renderOptions ?? {};
-  let paletteCss = buildPaletteCss(palette, { cool: renderOptions.cool !== false });
+  let paper = o.paper ?? 'night';
+  let dimCss = buildDimCss(paper);
+  let paletteCss = buildPaletteCss(palette, { cool: renderOptions.cool !== false, paper });
   let detailSource = o.detailSource ?? null;
   let detailBias = o.detailBias ?? 1;
   let level = o.detail ?? 1;
@@ -149,7 +153,7 @@ export function createAsciiView(canvas, o) {
     overlay = groups && drawLabels ? layoutLabels(grid, camera, groups, labelState, { highlight }) : null;
     const t1 = performance.now();
 
-    ctx.fillStyle = BACKGROUND;
+    ctx.fillStyle = PAPERS[paper].background;
     ctx.fillRect(0, 0, cssW, cssH);
     ctx.font = `${fontSize}px ${FONT_FAMILY}`;
     ctx.textBaseline = 'top';
@@ -222,7 +226,7 @@ export function createAsciiView(canvas, o) {
     bounds = next.bounds;
     focus = next.focus ?? next.bounds;
     palette = next.palette;
-    paletteCss = buildPaletteCss(palette, { cool: renderOptions.cool !== false });
+    paletteCss = buildPaletteCss(palette, { cool: renderOptions.cool !== false, paper });
     reframe(reset);
     dirty = true;
   }
@@ -426,7 +430,14 @@ export function createAsciiView(canvas, o) {
     /** Overrides engine render options (lighting, glyphs, cavity, cool shadows…). */
     setRenderOptions(next) {
       renderOptions = { ...renderOptions, ...next };
-      paletteCss = buildPaletteCss(palette, { cool: renderOptions.cool !== false });
+      paletteCss = buildPaletteCss(palette, { cool: renderOptions.cool !== false, paper });
+      dirty = true;
+    },
+    /** Redraws the bouquet on the other paper (night or cream). */
+    setPaper(next) {
+      paper = next === 'cream' ? 'cream' : 'night';
+      dimCss = buildDimCss(paper);
+      paletteCss = buildPaletteCss(palette, { cool: renderOptions.cool !== false, paper });
       dirty = true;
     },
     /** Scales the detail zoom asks for (1 = default). */

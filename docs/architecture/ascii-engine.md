@@ -1,7 +1,7 @@
 # ASCII engine
 
 Status: In progress (Phases A and A2 complete)
-Last updated: 2026-12-04
+Last updated: 2026-12-06
 
 ## Overview
 
@@ -144,6 +144,15 @@ different `obj`s in a bouquet give different petals.
   pinch and the wheel but still reports taps; `setLabels(groups, { draw:
   false })` keeps tap and highlight without drawing labels; `setReveal`
   passes the assembly's partial reveal to `render`.
+
+### Papers (`paper.js`)
+
+Two papers: night (`#14110f`, colours as they are, shadows toward the
+dark) and cream (`#f2ead9`). On cream, `buildPaletteCss(palette, { paper:
+'cream' })` turns each colour into an ink with `inkOf` (at least 3:1 on the
+paper) and fades shades toward the paper, the darkest at 60% ink;
+`buildDimCss('cream')` dims toward the paper. The night palette is
+unchanged. Why and the tuned values: `cream-paper-theme.md`.
 
 ### Partial reveal (`render(…, { reveal })`)
 

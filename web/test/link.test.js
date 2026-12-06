@@ -66,6 +66,16 @@ describe('share link', () => {
     expect(r.bouquet.note.message).toBe('🌹 ありがとう — für dich');
   });
 
+  it('round-trips cream paper', async () => {
+    const b = valid({ ...mixed, paper: 'cream' });
+    const r = await decodeBouquet(await encodeBouquet(b), catalogs);
+    expect(r.bouquet.paper).toBe('cream');
+  });
+
+  it('gives a night bouquet the same link as before', async () => {
+    expect(await encodeBouquet(valid(GOLDEN_BOUQUET))).toBe(GOLDEN);
+  });
+
   it('decodes the golden link', async () => {
     expect(await decodeBouquet(GOLDEN, catalogs)).toEqual({ ok: true, bouquet: GOLDEN_BOUQUET });
   });

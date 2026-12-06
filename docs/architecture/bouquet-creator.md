@@ -1,7 +1,7 @@
 # Bouquet creator (Phase D)
 
 Status: Complete
-Last updated: 2026-12-05
+Last updated: 2026-12-06
 
 ## Overview
 
@@ -108,6 +108,9 @@ needs no rewrite.
   bouquet stays on screen.
 - Height: about 40% of the viewport on a phone. On wide screens (900 px and
   up) the preview is on the left and the steps on the right.
+- **Paper** (2026-12-06): a "cream paper / night" switch sits above
+  back/next on every step and recolours the page, preview, thumbnails and
+  picture; see `cream-paper-theme.md`.
 - The canvas `aria-label` describes the bouquet in words ("3 red roses,
   3 baby's breath, eucalyptus, kraft wrap, satin bow").
 

@@ -212,3 +212,16 @@ describe('catalogs', () => {
     }
   });
 });
+
+describe('validateBouquet: paper', () => {
+  it('keeps cream paper and leaves night out', () => {
+    expect(check({ ...full, paper: 'cream' }).bouquet.paper).toBe('cream');
+    expect('paper' in check({ ...full, paper: 'night' }).bouquet).toBe(false);
+    expect('paper' in check(full).bouquet).toBe(false);
+  });
+  it('rejects an unknown paper', () => {
+    for (const paper of ['blue', 1, null]) {
+      expect(check({ ...full, paper }).errors).toContainEqual({ path: 'paper', message: 'must be cream or night' });
+    }
+  });
+});

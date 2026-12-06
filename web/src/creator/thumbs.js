@@ -5,6 +5,7 @@ import { buildBouquet } from '../bouquet/build.js';
 import { createCamera, frameDistance } from '../engine/math.js';
 import { buildPaletteCss, createGrid, RAMPS, render } from '../engine/raster.js';
 import { toHtml } from '../engine/export.js';
+import { PAPERS, paperOf } from '../engine/paper.js';
 
 /** Characters are about twice as tall as wide. */
 const CELL_ASPECT = 0.5;
@@ -22,5 +23,6 @@ export function shapeThumb(bouquet, shape, catalogs, { cols = 24, rows = 12 } = 
   const camera = createCamera({ target: bounds.center, yaw: 0.5, pitch: 0.25 });
   camera.distance = frameDistance(bounds, camera.fov, (cols * CELL_ASPECT) / rows);
   render(cloud, camera, grid);
-  return toHtml(grid, RAMPS.classic, buildPaletteCss(palette));
+  const paper = paperOf(bouquet);
+  return toHtml(grid, RAMPS.classic, buildPaletteCss(palette, { paper }), { background: PAPERS[paper].background });
 }
