@@ -1,10 +1,11 @@
 # Adding an extra
 
-Last updated: 2026-12-04
+Last updated: 2026-12-06
 
 Extras are everything in a bouquet that isn't a flower. There are four kinds:
 
-- **Greenery and filler** (eucalyptus, fern, baby's breath) are placed like
+- **Greenery and filler** (eucalyptus, fern, ruscus, baby's breath,
+  waxflower, statice) are placed like
   flowers: they get a slot from `arrange.js`, a stem through the binding
   point and their own `obj`.
 - **Trailing vines** (ivy, jasmine, amaranthus) are placed like greenery,

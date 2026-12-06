@@ -280,4 +280,7 @@ building to a worker or spread it over several idle callbacks.
     tree, "good education").
   - Not in the book, so modern: red rose "Romantic love" (the book has
     only deep red, "bashful shame"), pink rose, purple tulip, eucalyptus,
-    baby's breath.
+    baby's breath, and (added 2026-12-06) ruscus "Thoughtfulness",
+    waxflower "Lasting success" and statice "Remembrance". The book's "wax
+    plant" (susceptibility) is hoya and its "thrift" (sympathy) a cousin of
+    statice, so neither applies.

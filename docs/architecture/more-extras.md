@@ -1,6 +1,6 @@
 # Ruscus, waxflower and statice
 
-Status: Draft
+Status: Complete
 Last updated: 2026-12-06
 
 ## Overview
@@ -70,3 +70,46 @@ Anti-goals:
   eye in the lab and in mixed bouquets; within the per-recipe point
   budget.
 - Whether a lab preset shows them off, and which.
+
+## As shipped
+
+Built on `feat/ruscus-waxflower-statice` (2026-12-06).
+
+| Piece | Where |
+| :- | :- |
+| Recipes | `web/src/extras/ruscus.js`, `waxflower.js`, `statice.js` |
+| Catalog entries | `web/src/catalog/extras.json`, after baby's breath |
+| Same-for-many names ("5 ruscus", "3 statice") | `MASS` in `web/src/bouquet/words.js` |
+| "Wildflower mix" sample | `web/src/lab/presets.js` (pink roses, daisies, statice, waxflower, ruscus; posy, kraft, twine bow) |
+
+Values: ruscus `headRadius` 0.3, `stem { wobble: 0.12, nod: 22 }`, leaves
+up to 0.17 long, about 1.9k points at detail 1; waxflower `headRadius`
+0.22, `stem { wobble: 0.1, nod: 8 }`, branches 0.6–0.85 long, about 5.7k
+points; statice `headRadius` 0.24, `stem { wobble: 0.06, nod: 6 }`,
+clusters about 0.085 across, about 4.6k points.
+
+### Changes made while tuning, and why
+
+- **Ruscus: bigger leaves, brighter green.** At first the leaves were too
+  small and too dark to show at the rim; they now read as fronds, distinct
+  from eucalyptus.
+- **Statice: bigger, more saturated clusters on longer branches,** so the
+  purple shows between the flowers.
+- **Waxflower: much taller sprays** (the user's choice, option 1 of 2; the
+  other was a whiter flower with a blush). The layout sets every filler
+  about 0.4–0.5 below the flower heads (measured); baby's breath shows
+  there because it's white, but pale pink vanished among pink and red
+  roses. Raising filler in the layout would move flowers in bouquets
+  already sent, so the waxflower's own branches grew instead: its flowers
+  now reach 2.69 against the roses' median head height of 2.45 (2.27
+  before).
+
+### Verified
+
+- Tests: the strip words for all three; waxflower's meaning in a built
+  bouquet; every flower colour plus every extra in one cascade within the
+  palette; a full filler mix at the 24 limit builds with every point
+  coloured. No existing snapshot changed. 538 passing.
+- In the browser: the creator's Greenery step lists Ruscus under greenery
+  and Waxflower and Statice under filler with their meanings; a link with
+  all three opens on `/b/`, and tapping each shows its strip.
