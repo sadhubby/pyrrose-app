@@ -31,6 +31,9 @@ Normalisation, so equal bouquets serialise to identical JSON:
 - `accents` is a list of accent ids (`pearls`, `brooch`, `charm`), each at
   most once, kept in the order given. `null` counts as none.
 - `note` and `song` are left out entirely when empty.
+- `paper` is `'cream'` or left out: `'night'` and a missing field both
+  mean night, so night links are unchanged from before the field existed.
+  See `cream-paper-theme.md`.
 - Text: names (`to`, `from`) collapse whitespace and control characters into
   single spaces. Messages keep line breaks (CRLF becomes LF) and lose other
   control characters. Both are trimmed.

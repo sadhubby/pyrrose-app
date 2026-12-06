@@ -1,6 +1,6 @@
 # Cream paper theme
 
-Status: Draft
+Status: Complete (live check pending after the merge)
 Last updated: 2026-12-06
 
 ## Overview
@@ -102,3 +102,55 @@ unaffected.
   styling, keeping the two words "cream paper" and "night".
 - How the colour scheme is passed to the engine, the canvas, the picture
   and the pages.
+
+## As shipped
+
+Built on `feat/cream-paper-theme` (2026-12-06), in the plan's order:
+`docs/superpowers/plans/2026-12-06-cream-paper-theme.md`.
+
+**The field.** `paper: 'cream'` in the bouquet, written only for cream.
+`'night'` and a missing field both normalise to no field, so a night
+bouquet's link is byte-identical to before (a test pins the golden link).
+Anything else is rejected: `paper: must be cream or night`.
+
+**The ink** (`web/src/engine/paper.js`, DOM-free):
+- Each colour is mixed, 2% at a time, toward a deep shade of its own hue
+  (HSL lightness 0.3, saturation at most 0.6) blended half-and-half with
+  the page ink `#3b3a2c`, until it reaches **3:1** contrast on the paper
+  `#f2ead9`. Deep colours already at 3:1 are left as they are.
+- Results: red rose `#c81e32` (unchanged), pink `#b77288` (dusty rose),
+  waxflower `#a47b85`, yellow `#9c8227` (mustard), green `#5a8c46`
+  (olive), kraft `#9e805e`; whites become a warm grey pencil.
+- Shades fade from the ink toward the paper, the darkest at 60% ink
+  (`CREAM_SHADE_MIN` in `raster.js`): the characters carry most of the
+  shading. A tapped flower's surroundings dim toward the paper.
+
+**Pages.** `web/src/ui/paper.js` `applyPaper` sets `:root[data-paper]`
+(CSS variables in `style.css`) and every `theme-color` meta tag. The canvas
+takes `paper` and has `setPaper`; the share picture and shape thumbnails
+read the bouquet's paper. The lab takes `?paper=cream`.
+
+**Creator.** A `fieldset#paper` of two radios, "cream paper" and "night",
+in a bar between the steps and back/next (on wide screens, above back/next
+in the right column). Changing it updates the page and preview at once,
+and re-opens the shape step (thumbnails) or the send step (link and
+picture) when one of those is showing.
+
+**Recipient page.** Opens on the bouquet's paper before the card shows.
+"cream paper · night" sits beside "make your own bouquet"; it changes the
+page and bouquet for this visit only and stores nothing.
+
+### Changes made while building, and why
+
+- **Ink by mixing, not HSL darkening.** The first ink lowered lightness
+  until 2.2:1. On screen the bouquets were too faint: shadows were faded
+  twice (sparser characters, then a 35% shade floor), and the inks were
+  barely darker than the paper. Raising the floor in HSL turned pale pinks
+  hot magenta (`#f12e76`). Mixing toward a deep tint warmed by the page ink
+  keeps pinks dusty and yellows mustard, like the reference card, at 3:1.
+- **No separate white rule.** The first version mapped whites to a fixed
+  pencil grey, but a warm off-white (`rgb(244,239,230)`) slipped past the
+  white test at 2.2:1. Mixing toward a near-grey deep shade gives whites
+  the pencil look on its own.
+- **The recipient switch has its own class** (`.own-row`): `.foot` was
+  already the lab's footer and drew a border through the link.

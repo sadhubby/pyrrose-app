@@ -1,7 +1,7 @@
 # Recipient page (Phase E)
 
 Status: Complete
-Last updated: 2026-12-05
+Last updated: 2026-12-06
 
 ## Overview
 
@@ -309,6 +309,13 @@ worst case, every object checked and whole, which the mode-0 rule avoids.
   same `plural`.
 - `labelsUi`, the numbered legend and the modal card are gone from `b/`;
   the lab keeps them.
+
+### Paper (2026-12-06)
+
+The page opens on the bouquet's paper (night or cream), card included.
+A "cream paper · night" switch beside "make your own bouquet" changes it
+for this visit only; nothing is stored, so each bouquet opens as its
+sender chose. See `cream-paper-theme.md`.
 
 ### Still open
 
