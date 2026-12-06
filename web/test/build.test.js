@@ -84,6 +84,14 @@ describe('buildBouquet', () => {
     ]);
   });
 
+  it('draws waxflower with its meaning', () => {
+    const b = valid({ seed: 5, stems: [{ flower: 'rose' }], filler: [{ id: 'waxflower', count: 2 }] });
+    const { objects, missing } = buildBouquet(b, catalogs, { detail: 0.5 });
+    expect(missing).toEqual([]);
+    expect(objects.filter((o) => o.kind === 'filler').map((o) => [o.id, o.meaning]))
+      .toEqual([['waxflower', 'Lasting success'], ['waxflower', 'Lasting success']]);
+  });
+
   it('draws trailing vines in front, with their meanings, uncut by the cut line', () => {
     const b = valid({ seed: 9, stems: [{ flower: 'rose', count: 5 }], trailing: [{ id: 'ivy', count: 2 }, { id: 'jasmine' }, { id: 'amaranthus' }] });
     const { objects, cloud, missing } = buildBouquet(b, catalogs, { detail: 0.5 });
