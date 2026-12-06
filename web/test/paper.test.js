@@ -40,6 +40,14 @@ describe('paper', () => {
     expect(Math.abs(hueOf(ink) - hueOf(pink))).toBeLessThan(0.03);
     expect(ink[0]).toBeGreaterThan(ink[1]);
   });
+  it('keeps pale pinks soft, like the reference card, not hot', () => {
+    for (const pale of [[250, 214, 226], [244, 160, 191]]) {
+      const [r, g, b] = inkOf(pale).map((c) => c / 255);
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+      const sat = (mx - mn) / (1 - Math.abs(2 * l - 1));
+      expect(sat, `rgb(${pale})`).toBeLessThan(0.55);
+    }
+  });
   it('makes every colour in the catalogs readable on cream', () => {
     const catalogs = { flowers: flowerCatalog.flowers, extras: extrasCatalog.extras };
     const paletteOf = (input) => buildBouquet(validateBouquet(input, catalogs).bouquet, catalogs, { detail: 0.3 }).palette;
@@ -55,7 +63,7 @@ describe('paper', () => {
       ...paletteOf({ seed: 3, stems: [{ flower: 'rose' }], wrap: { id: 'kraft' }, ribbon: { id: 'satin', style: 'bow' } }),
     ];
     for (const rgb of palette.filter(Boolean)) {
-      expect(contrast(inkOf(rgb), CREAM), `rgb(${rgb})`).toBeGreaterThanOrEqual(2.2);
+      expect(contrast(inkOf(rgb), CREAM), `rgb(${rgb})`).toBeGreaterThanOrEqual(3);
     }
   });
 });

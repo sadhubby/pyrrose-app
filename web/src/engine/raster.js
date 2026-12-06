@@ -351,7 +351,7 @@ export function buildPaletteCss(palette, { cool = true, paper = 'night' } = {}) 
 }
 
 /** On cream, the darkest shade is this far from the paper toward the ink. */
-const CREAM_SHADE_MIN = 0.35;
+const CREAM_SHADE_MIN = 0.6;
 
 /** The page background the dim colours fade toward. */
 const BG = [20, 17, 15];
