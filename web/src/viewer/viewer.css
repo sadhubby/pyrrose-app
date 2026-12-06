@@ -17,7 +17,7 @@
 .card-title {
   font-size: clamp(22px, 6vw, 34px);
   font-weight: 600;
-  color: #f0e4ce;
+  color: var(--title);
   overflow-wrap: anywhere;
 }
 .card .open { min-height: 44px; min-width: 9rem; font-size: 15px; }
@@ -63,7 +63,7 @@
 .note { display: grid; gap: 8px; opacity: 0; transition: opacity 0.8s ease; }
 .note[hidden] { display: none; }
 .viewer[data-state="bouquet"] .note { opacity: 1; }
-.note .message { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; color: #f0e4ce; }
+.note .message { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; color: var(--title); }
 .note p:empty { display: none; }
 .player:empty { display: none; }
 /* The player's space is kept until it loads, so nothing shifts when it does. */
@@ -74,9 +74,9 @@
 .strip { display: grid; gap: 4px; }
 .strip[hidden] { display: none; }
 .strip-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.strip h2 { font-size: 16px; color: #f0e4ce; }
+.strip h2 { font-size: 16px; color: var(--title); }
 .strip .sci { font-style: italic; color: var(--dim); }
-.strip .meaning { color: #c9a868; font-size: 14px; }
+.strip .meaning { color: var(--gold); font-size: 14px; }
 .strip p:empty { display: none; }
 .strip-head button { min-height: 44px; min-width: 44px; }
 .note.away { display: none; }
@@ -84,8 +84,16 @@
 .hint[hidden] { display: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+.own-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
 .own { font-size: 12px; }
 .own a { color: var(--dim); }
+
+/* The reader's paper switch: quiet words, the chosen one in ink. Lasts this visit only. */
+.paper-switch { display: flex; gap: 2px; margin: 0; padding: 0; border: 0; font-size: 12px; }
+.paper-switch label { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; color: var(--dim); cursor: pointer; }
+.paper-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.paper-switch label:has(input:checked) { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.paper-switch label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: -6px; }
 
 @media (prefers-reduced-motion: reduce) {
   .card, .note { transition: none; }
