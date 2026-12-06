@@ -113,3 +113,17 @@ clusters about 0.085 across, about 4.6k points.
 - In the browser: the creator's Greenery step lists Ruscus under greenery
   and Waxflower and Statice under filler with their meanings; a link with
   all three opens on `/b/`, and tapping each shows its strip.
+
+### Live check (2026-12-06, after PR #16)
+
+On the public site, in fresh private browsers with no console errors or
+failed requests: the creator's Greenery step lists the three with their
+meanings, and a link with all three opens cold on `/b/`, where tapping each
+shows its strip ("5 waxflowers", "5 statice", "5 ruscus", with the
+scientific names and meanings above).
+
+### Known edge
+
+As with the cherry blossom, someone who visited before this update may get
+the old build for one visit, which doesn't know these extras and says the
+link can't be opened. A reload fixes it. Left as is.
