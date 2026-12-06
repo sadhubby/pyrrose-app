@@ -3,7 +3,7 @@
 // represent perfect love."). DOM-free.
 
 /** Names that are the same for one and many, and take a singular verb. */
-const MASS = new Set(['lavender', "baby's breath", 'eucalyptus', 'ivy', 'hanging amaranthus', 'ruscus']);
+const MASS = new Set(['lavender', "baby's breath", 'eucalyptus', 'ivy', 'hanging amaranthus', 'ruscus', 'statice']);
 /** Names that are the same for one and many but take a plural verb. */
 const SAME = new Set(['ranunculus']);
 

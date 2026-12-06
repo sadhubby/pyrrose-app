@@ -16,6 +16,7 @@ const babysBreath = { kind: 'filler', id: 'babys-breath', name: "Baby's breath",
 const fern = { kind: 'greenery', id: 'fern', name: 'Fern', meaning: 'Fascination' };
 const ruscus = { kind: 'greenery', id: 'ruscus', name: 'Ruscus', meaning: 'Thoughtfulness' };
 const waxflower = { kind: 'filler', id: 'waxflower', name: 'Waxflower', meaning: 'Lasting success' };
+const statice = { kind: 'filler', id: 'statice', name: 'Statice', meaning: 'Remembrance' };
 const jasmine = { kind: 'trailing', id: 'jasmine', name: 'Jasmine vine', meaning: 'Amiability' };
 
 const describe1 = (o, count) => {
@@ -89,6 +90,9 @@ describe('cardTitle', () => {
 describe('new extras', () => {
   it('treats ruscus as the same for one and many', () => {
     expect(describe1(ruscus, 5)).toEqual({ title: '5 ruscus', sentence: 'Ruscus signifies thoughtfulness.' });
+  });
+  it('treats statice as the same for one and many', () => {
+    expect(describe1(statice, 3)).toEqual({ title: '3 statice', sentence: 'Statice signifies remembrance.' });
   });
   it('names waxflowers', () => {
     expect(describe1(waxflower, 3)).toEqual({ title: '3 waxflowers', sentence: 'Waxflowers signify lasting success.' });
