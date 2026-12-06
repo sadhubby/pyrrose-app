@@ -69,15 +69,17 @@ from `SITE_URL`; it sets the page path and the link-preview picture.
 | Phase | | Status |
 | :- | :- | :- |
 | A, A2 | ASCII engine and quality pass | done |
-| B | Bouquets: 8 flowers, 4 shapes, extras (cherry blossom made 9) | done |
+| B | Bouquets: 9 flowers, 4 shapes, 9 greenery, filler and vines | done |
 | C | Labels and the info card (lab) | done |
 | D | Creator PWA and the share link | done |
 | E | Recipient page | done |
 | F | Sharing as a picture, "email it", preview card | done |
 | G | Online at GitHub Pages | done |
-| Later | Backend: short links, emails sent by Pyrrose | not started |
+| Next | Phone checks of creating a bouquet | in progress |
+| Future | Backend: short links, emails sent by Pyrrose | not started |
 
 Plan and decisions: [docs/architecture/ascii-bouquet.md](docs/architecture/ascii-bouquet.md).
+What's next and why: [docs/architecture/next-steps.md](docs/architecture/next-steps.md).
 
 ## History
 
