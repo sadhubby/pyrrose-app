@@ -249,6 +249,34 @@ exports[`Pearl strand (accent) > renders the expected ASCII 1`] = `
 "
 `;
 
+exports[`Ruscus (greenery) > renders the expected ASCII 1`] = `
+"
+                                                  ,
+                                                 .\\,
+                         \\_                    , |$|
+                        .##\\_                 |$||#
+                        "$$##\\              \\,|$##$_
+                         '$#$#\\          , |$$/#/#/"\`
+                          '\\###|        |$,|$*#$#/\`
+                           |/###|      ||$$/#$$$
+                            |$$##    ,|$/$*/##/
+                             \\$$*#  |$$#$#$\\
+                              '\\$#| |$$#####\`
+                                |#\` |##$$$|
+                                '# .##\\'"\`
+                                 #*/\\$#\`
+                                .*/
+                                //
+                               |*\`
+                               */
+                              .#|
+                              |#
+                              /*
+                              */
+                              *|
+"
+`;
+
 exports[`Satin ribbon (ribbon) > renders the expected ASCII 1`] = `
 "
               .__//""$$$_\\__           .___/$$$\\__,
