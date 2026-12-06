@@ -1,6 +1,6 @@
 # Cream paper theme
 
-Status: Complete (live check pending after the merge)
+Status: Complete
 Last updated: 2026-12-06
 
 ## Overview
@@ -139,6 +139,13 @@ picture) when one of those is showing.
 **Recipient page.** Opens on the bouquet's paper before the card shows.
 "cream paper · night" sits beside "make your own bouquet"; it changes the
 page and bouquet for this visit only and stores nothing.
+
+**Live check** passed after the merge (PR #19, 2026-12-06), at phone size
+in fresh browser windows: cream in the creator turns the page, preview,
+thumbnails and share picture cream; its link opens cream on the
+recipient page, card included; the switch changes it for the visit only
+(a reload opens cream again, nothing stored); a night link opens on
+night; no console errors.
 
 ### Changes made while building, and why
 
