@@ -126,6 +126,19 @@ export const PRESETS = [
     },
   },
   {
+    id: 'wild',
+    name: 'Wildflower mix',
+    bouquet: {
+      seed: 5150,
+      shape: 'posy',
+      stems: [{ flower: 'rose', color: 'pink', count: 3 }, { flower: 'daisy', color: 'white', count: 5 }],
+      filler: [{ id: 'statice', count: 4 }, { id: 'waxflower', count: 4 }],
+      greenery: [{ id: 'ruscus', count: 4 }],
+      wrap: { id: 'kraft' },
+      ribbon: { id: 'twine', style: 'bow' },
+    },
+  },
+  {
     id: 'mixed',
     name: 'Mixed (30 stems)',
     bouquet: {

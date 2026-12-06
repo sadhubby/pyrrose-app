@@ -84,6 +84,40 @@ describe('buildBouquet', () => {
     ]);
   });
 
+  it('draws waxflower with its meaning', () => {
+    const b = valid({ seed: 5, stems: [{ flower: 'rose' }], filler: [{ id: 'waxflower', count: 2 }] });
+    const { objects, missing } = buildBouquet(b, catalogs, { detail: 0.5 });
+    expect(missing).toEqual([]);
+    expect(objects.filter((o) => o.kind === 'filler').map((o) => [o.id, o.meaning]))
+      .toEqual([['waxflower', 'Lasting success'], ['waxflower', 'Lasting success']]);
+  });
+
+  it('keeps every flower colour and every extra within the palette', () => {
+    const b = valid({
+      seed: 21, shape: 'cascade',
+      stems: flowerCatalog.flowers.flatMap((f) => f.colors.map((c) => ({ flower: f.id, color: c.id, count: 1 }))),
+      filler: [{ id: 'babys-breath' }, { id: 'waxflower' }, { id: 'statice' }],
+      greenery: [{ id: 'eucalyptus' }, { id: 'fern' }, { id: 'ruscus' }],
+      trailing: [{ id: 'ivy' }, { id: 'jasmine' }, { id: 'amaranthus' }],
+    });
+    const { cloud, palette, missing } = buildBouquet(b, catalogs, { detail: 0.4 });
+    expect(missing).toEqual([]);
+    expect(palette.length).toBeLessThanOrEqual(256);
+    for (let i = 0; i < cloud.n; i++) expect(palette[cloud.pal[i]], `pal ${cloud.pal[i]}`).toBeTruthy();
+  });
+
+  it('builds a full filler mix at the extras limit', () => {
+    const b = valid({
+      seed: 22, stems: [{ flower: 'rose' }],
+      filler: [{ id: 'babys-breath', count: 4 }, { id: 'waxflower', count: 4 }, { id: 'statice', count: 4 }],
+      greenery: [{ id: 'eucalyptus', count: 4 }, { id: 'fern', count: 4 }, { id: 'ruscus', count: 4 }],
+    });
+    const { cloud, palette, objects, missing } = buildBouquet(b, catalogs, { detail: 0.5 });
+    expect(missing).toEqual([]);
+    expect(objects.filter((o) => o.kind === 'filler' || o.kind === 'greenery')).toHaveLength(24);
+    for (let i = 0; i < cloud.n; i++) expect(palette[cloud.pal[i]], `pal ${cloud.pal[i]}`).toBeTruthy();
+  });
+
   it('draws trailing vines in front, with their meanings, uncut by the cut line', () => {
     const b = valid({ seed: 9, stems: [{ flower: 'rose', count: 5 }], trailing: [{ id: 'ivy', count: 2 }, { id: 'jasmine' }, { id: 'amaranthus' }] });
     const { objects, cloud, missing } = buildBouquet(b, catalogs, { detail: 0.5 });

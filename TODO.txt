@@ -18,9 +18,6 @@ docs/architecture/small-known-issues.md.)
       again to send just the link", and the second tap sends the link
 
 ## More to build
-[ ] The planned extras Phase B left out (ascii-bouquet.md): ruscus
-      (greenery), waxflower and statice (filler); meanings checked against
-      Greenaway from the start
 [ ] Optional, from docs/guides/bouquet-research.md: more fillers
       (chamomile, mini carnations, spray roses), leatherleaf greenery, and
       the nosegay, pomander and arm sheaf shapes

@@ -6,6 +6,9 @@
 import { buildBabysBreath, babysBreathPalette } from './babysBreath.js';
 import { buildEucalyptus, eucalyptusPalette } from './eucalyptus.js';
 import { buildFern, fernPalette } from './fern.js';
+import { buildRuscus, ruscusPalette } from './ruscus.js';
+import { buildWaxflower, waxflowerPalette } from './waxflower.js';
+import { buildStatice, staticePalette } from './statice.js';
 import { buildIvy, ivyPalette } from './ivy.js';
 import { buildJasmine, jasminePalette } from './jasmine.js';
 import { buildAmaranthus, amaranthusPalette } from './amaranthus.js';
@@ -27,6 +30,9 @@ export const EXTRA_RECIPES = {
   eucalyptus: { build: buildEucalyptus, palette: eucalyptusPalette },
   fern: { build: buildFern, palette: fernPalette },
   'babys-breath': { build: buildBabysBreath, palette: babysBreathPalette },
+  ruscus: { build: buildRuscus, palette: ruscusPalette },
+  waxflower: { build: buildWaxflower, palette: waxflowerPalette },
+  statice: { build: buildStatice, palette: staticePalette },
   ivy: { build: buildIvy, palette: ivyPalette },
   jasmine: { build: buildJasmine, palette: jasminePalette },
   amaranthus: { build: buildAmaranthus, palette: amaranthusPalette },
