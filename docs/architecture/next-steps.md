@@ -73,6 +73,14 @@ From `docs/guides/bouquet-research.md`, none of them needed:
 - **Fillers and greenery:** chamomile, mini carnations, spray roses,
   leatherleaf. Each follows `docs/guides/adding-an-extra.md`.
 
+## 4. CI, site health and analytics (practice)
+
+Planned 2026-12-10 in [ci-health-analytics.md](ci-health-analytics.md):
+checks on every PR, browser tests, a live-site check after each deploy
+and daily, speed and size reports, and cookieless analytics that never
+send the note. The user wants these for CI/CD practice; they can run
+alongside the phone checks.
+
 ## Decisions
 
 - Phone checks come before anything new, and creating is the part left
