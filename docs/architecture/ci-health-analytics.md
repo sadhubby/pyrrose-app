@@ -71,8 +71,8 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
 
 1. **A docs-only PR must still get its required check.** A required check
    with a `paths:` filter never reports on a docs PR and blocks it
-   forever. `ci.yml` has no path filter (Task 1.1). Task 1.2 checks this
-   with this plan's own PR.
+   forever. `ci.yml` has no path filter (Task 1.1). Task 1.2 Step 4
+   checks this with an empty-commit PR.
 2. **Tests must run under `/pyrrose-app/`.** At `/` they would miss broken
    asset, manifest or service-worker paths. The Playwright web server
    builds with `SITE_URL=http://localhost:4180/pyrrose-app/` (Task 2.1),
@@ -125,8 +125,9 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
     `npm test`, then `npm run build` with
     `SITE_URL: https://sadhubby.github.io/pyrrose-app/`
 - [ ] **Step 4: Switch `pages.yml` to the action.** Replace its
-  setup-node and `npm ci` steps with `uses: ./.github/actions/setup-web`.
-  Nothing else changes.
+  setup-node and `npm ci` steps with `uses: ./.github/actions/setup-web`,
+  and add `'.github/actions/**'` to its `push.paths`, so a change to the
+  action is tested and deployed on `main`. Nothing else changes.
 - [ ] **Step 5: Run actionlint again.** Expected: no output.
 - [ ] **Step 6: Commit.** `ci: run tests and build on every pull request`
 
@@ -162,7 +163,10 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
 - [ ] **Step 1: Write `main.json`.**
   - `"target": "branch"`, `"enforcement": "active"`
   - conditions: `ref_name.include = ["~DEFAULT_BRANCH"]`
-  - no `bypass_actors`
+  - `bypass_actors`: repository admins only, in pull-request mode
+    (`{ "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "pull_request" }`).
+    An admin can still merge a PR if GitHub Actions itself is down, but
+    can never push to `main` directly.
   - rules:
     - `deletion`
     - `non_fast_forward`
@@ -240,6 +244,11 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
     after the test
 - Produces: the environment variable `E2E_BASE_URL`. When set, tests run
   against that address and no local server starts (Phase 3).
+- Service workers are **blocked** in every test except `pwa.spec.js`.
+  Playwright's request routing can miss requests a service worker
+  handles, which would let Spotify, or a count request, reach the real
+  network. Blocking them keeps the fixtures above reliable, most of all
+  on the live site, where the worker is installed.
 
 - [ ] **Step 1: Move `GOLDEN` and `GOLDEN_BOUQUET`** to
   `test/fixtures/links.js` and import them in `link.test.js`.
@@ -258,7 +267,8 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
     - `reuseExistingServer: !process.env.CI`, timeout 120 s
   - `use`: `reducedMotion: 'reduce'` (the viewer skips the stems growing
     in and goes straight to `data-state="bouquet"`),
-    `trace: 'retain-on-failure'`, `screenshot: 'only-on-failure'`
+    `serviceWorkers: 'block'`, `trace: 'retain-on-failure'`,
+    `screenshot: 'only-on-failure'`
   - projects:
     - `desktop`: `devices['Desktop Chrome']`
     - `phone`: `devices['Pixel 7']`
@@ -354,7 +364,9 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
 
 **Files:**
 - Create: `web/e2e/pwa.spec.js` (runs in the `desktop` project only; skip
-  it with `test.skip(testInfo.project.name !== 'desktop')`)
+  it with `test.skip(testInfo.project.name !== 'desktop')`). It is the one
+  file that allows service workers:
+  `test.use({ serviceWorkers: 'allow' })`.
 
 - [ ] **Step 1: Test `'has a manifest that starts on the creator'`.**
   Read the `link[rel=manifest]` href from `''`, then fetch it with
@@ -454,7 +466,10 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
 
 - [ ] **Step 1: Add the job `smoke`** (`name: live site check`,
   `needs: deploy`).
-  - checkout, `setup-web`
+  - checkout with `ref: ${{ inputs.ref || github.sha }}`, the same
+    commit the build job deployed. Until Phase 6 adds the `ref` input
+    this is just `github.sha`. Without it, a rollback would wait for
+    `main`'s commit and time out. Then `setup-web`.
   - restore the Playwright cache as in Task 2.5, then
     `npx playwright install --with-deps chromium webkit`
   - `node scripts/waitForDeploy.js "$SITE_URL" "$(git rev-parse HEAD)"`
@@ -603,7 +618,10 @@ are noisy, so a red result here is a prompt to look, not a hard block.
       write both tables into `report.md`
     - `gh pr comment ${{ github.event.pull_request.number }} --body-file report.md --edit-last --create-if-none`
       with `GH_TOKEN: ${{ github.token }}`, so the PR keeps one comment
-      that is updated in place
+      that is updated in place. Skip this step on Dependabot and fork PRs
+      (`if: github.actor != 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository`),
+      where the token is read-only; write the tables to
+      `$GITHUB_STEP_SUMMARY` on every PR instead.
     - fail the job if either comparison failed
 - [ ] **Step 2: Push and check.** Expected: one comment on the PR with
   both tables. A second push edits that comment instead of adding
@@ -715,8 +733,10 @@ If the user prefers no analytics provider, skip this phase.
   - They do nothing when the endpoint is unset (dev, PR builds), when
     `navigator.globalPrivacyControl === true`, or when
     `navigator.doNotTrack === '1'`.
-  - They send with `fetch(url, { mode: 'no-cors', keepalive: true })`
-    and never throw. They use `fetch` rather than `sendBeacon` so that
+  - They send with
+    `fetch(url, { mode: 'no-cors', keepalive: true, credentials: 'omit', referrerPolicy: 'no-referrer' })`
+    and never throw. Browsers already leave the fragment out of the
+    `Referer` header; `no-referrer` drops the header entirely. They use `fetch` rather than `sendBeacon` so that
     Playwright can intercept the request in every browser, which
     Tasks 2.1 and 5.3 rely on.
 - Where each event fires:
@@ -786,8 +806,8 @@ If the user prefers no analytics provider, skip this phase.
 - [ ] **Step 1: Add a `ref` input.** Give `workflow_dispatch` an optional
   string input `ref`, and check out with
   `ref: ${{ inputs.ref || github.sha }}`. `version.json` already records
-  `git rev-parse HEAD` (Task 3.1), so the live check waits for the right
-  commit.
+  `git rev-parse HEAD` (Task 3.1), and the `smoke` job checks out the
+  same ref (Task 3.2), so the live check waits for the right commit.
 - [ ] **Step 2: Commit and merge.** Commit
   `ci: redeploy any commit by hand`, then merge.
 - [ ] **Step 3 (Ask first): Practise once.** This briefly puts an older
@@ -829,7 +849,11 @@ If the user prefers no analytics provider, skip this phase.
   every PR, docs included, and the job takes about a minute. The
   not-required `budgets.yml` keeps its filter.
 - **The ruleset is kept in the repo** (`.github/rulesets/main.json`), so
-  a settings change is reviewed like code.
+  a settings change is reviewed like code. Admins may bypass it only
+  through a PR, as an escape hatch if Actions is down (2026-12-10).
+- **Service workers are off in browser tests** except the offline test,
+  so request routing always sees count and Spotify requests (review,
+  2026-12-10).
 - **One set of browser tests, three uses:** PRs against a local preview,
   each deploy against the live site, and the daily check. The address is
   chosen with `E2E_BASE_URL`.
