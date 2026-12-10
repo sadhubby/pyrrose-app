@@ -1,0 +1,22 @@
+# Sets up Node 24 with the npm cache and installs web/'s dependencies.
+# Jobs check out the repo first: a local action can't run before checkout.
+# Plan: docs/architecture/ci-health-analytics.md (Task 1.1).
+name: Set up web
+description: Node 24, npm cache and npm ci for the web app
+
+inputs:
+  dir:
+    description: Folder holding package.json and package-lock.json
+    default: web
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+        cache: npm
+        cache-dependency-path: ${{ inputs.dir }}/package-lock.json
+    - run: npm ci
+      shell: bash
+      working-directory: ${{ inputs.dir }}

@@ -1,0 +1,31 @@
+# Runs the unit tests and the build on every pull request. "test and build"
+# is a required check on main, so it has no paths: filter (a required check
+# that never reports would block docs-only PRs forever).
+# Plan: docs/architecture/ci-health-analytics.md (Phase 1).
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-web
+      - run: npm test
+      - run: npm run build
+        env:
+          SITE_URL: https://sadhubby.github.io/pyrrose-app/

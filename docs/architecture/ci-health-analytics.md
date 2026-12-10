@@ -1,6 +1,6 @@
 # CI, site health and analytics (practice plan)
 
-Status: Draft
+Status: In progress
 Last updated: 2026-12-10
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -71,8 +71,8 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
 
 1. **A docs-only PR must still get its required check.** A required check
    with a `paths:` filter never reports on a docs PR and blocks it
-   forever. `ci.yml` has no path filter (Task 1.1). Task 1.2 checks this
-   with this plan's own PR.
+   forever. `ci.yml` has no path filter (Task 1.1). Task 1.2 Step 4
+   checks this with an empty-commit PR.
 2. **Tests must run under `/pyrrose-app/`.** At `/` they would miss broken
    asset, manifest or service-worker paths. The Playwright web server
    builds with `SITE_URL=http://localhost:4180/pyrrose-app/` (Task 2.1),
@@ -109,13 +109,13 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
 - Produces: the check named **`test and build`** (job id `test`). Phases
   1 and 2 make it required.
 
-- [ ] **Step 1: Lint the current workflows.**
+- [x] **Step 1: Lint the current workflows.**
   Run `podman run --rm -v "$PWD:/repo:Z" -w /repo docker.io/rhysd/actionlint:latest -color`
   (or `docker` in place of `podman`). Expected: no output, exit 0.
-- [ ] **Step 2: Write `setup-web/action.yml`.** It is a composite action,
+- [x] **Step 2: Write `setup-web/action.yml`.** It is a composite action,
   and each `run` step sets `shell: bash` and
   `working-directory: ${{ inputs.dir }}`.
-- [ ] **Step 3: Write `ci.yml`.**
+- [x] **Step 3: Write `ci.yml`.**
   - `name: CI`
   - triggers: `on: pull_request` with **no `paths:` filter**, plus
     `workflow_dispatch`
@@ -124,23 +124,24 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
   - job `test`, `name: test and build`: checkout, `setup-web`,
     `npm test`, then `npm run build` with
     `SITE_URL: https://sadhubby.github.io/pyrrose-app/`
-- [ ] **Step 4: Switch `pages.yml` to the action.** Replace its
-  setup-node and `npm ci` steps with `uses: ./.github/actions/setup-web`.
-  Nothing else changes.
-- [ ] **Step 5: Run actionlint again.** Expected: no output.
-- [ ] **Step 6: Commit.** `ci: run tests and build on every pull request`
+- [x] **Step 4: Switch `pages.yml` to the action.** Replace its
+  setup-node and `npm ci` steps with `uses: ./.github/actions/setup-web`,
+  and add `'.github/actions/**'` to its `push.paths`, so a change to the
+  action is tested and deployed on `main`. Nothing else changes.
+- [x] **Step 5: Run actionlint again.** Expected: no output.
+- [x] **Step 6: Commit.** `ci: run tests and build on every pull request`
 
 ### Task 1.2: Watch it go red, then green
 
-- [ ] **Step 1: Push the branch and open a PR.**
+- [x] **Step 1: Push the branch and open a PR.**
   Run `git push -u origin ci/pr-checks`, then `gh pr create --fill`.
   Then run `gh pr checks --watch`. Expected: `test and build` passes.
-- [ ] **Step 2: Break a test on purpose.** In `web/test/math.test.js`,
+- [x] **Step 2: Break a test on purpose.** In `web/test/math.test.js`,
   change one expected number, commit
   `test: break on purpose (to be removed)`, and push.
   `gh pr checks --watch` should then show `test and build` failing. Open
   the run with `gh run view --log-failed` and find the failing assertion.
-- [ ] **Step 3: Remove the broken commit.**
+- [x] **Step 3: Remove the broken commit.**
   Run `git reset --hard HEAD~1 && git push --force-with-lease`.
   Expected: the check is green again.
 - [ ] **Step 4: Check that a PR with no `web/` changes gets the check**
@@ -159,10 +160,13 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
 - Produces: a ruleset named `main` on the default branch, which requires
   the check `test and build`. Task 2.5 adds `browser tests` to it.
 
-- [ ] **Step 1: Write `main.json`.**
+- [x] **Step 1: Write `main.json`.**
   - `"target": "branch"`, `"enforcement": "active"`
   - conditions: `ref_name.include = ["~DEFAULT_BRANCH"]`
-  - no `bypass_actors`
+  - `bypass_actors`: repository admins only, in pull-request mode
+    (`{ "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "pull_request" }`).
+    An admin can still merge a PR if GitHub Actions itself is down, but
+    can never push to `main` directly.
   - rules:
     - `deletion`
     - `non_fast_forward`
@@ -171,36 +175,36 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
     - `required_status_checks` with
       `[{ "context": "test and build" }]` and
       `strict_required_status_checks_policy: false`
-- [ ] **Step 2 (Ask first): Apply it.**
+- [x] **Step 2 (Ask first): Apply it.**
   Run `gh api -X POST repos/sadhubby/pyrrose-app/rulesets --input .github/rulesets/main.json`
   and note the returned `id` in this page's "As shipped" section.
-- [ ] **Step 3: Verify.**
+- [x] **Step 3: Verify.**
   Run `gh api repos/sadhubby/pyrrose-app/rules/branches/main`. Expected:
   the list holds `pull_request`, `required_status_checks`, `deletion` and
   `non_fast_forward`. On the open PR, `test and build` is marked Required.
-- [ ] **Step 4: Commit.** `ci: protect main with a ruleset`
+- [x] **Step 4: Commit.** `ci: protect main with a ruleset`
 
 ### Task 1.4: Dependabot and CodeQL
 
 **Files:**
 - Create: `.github/dependabot.yml`
 
-- [ ] **Step 1: Write `dependabot.yml`.**
+- [x] **Step 1: Write `dependabot.yml`.**
   - `npm` in `/web`: weekly, `open-pull-requests-limit: 5`, every dev
     dependency in one group `dev-dependencies`
   - `github-actions` in `/`: weekly
-- [ ] **Step 2 (Ask first): Turn on CodeQL default setup.**
+- [x] **Step 2 (Ask first): Turn on CodeQL default setup.**
   Run `gh api -X PATCH repos/sadhubby/pyrrose-app/code-scanning/default-setup -f state=configured -f query_suite=default`.
   Verify with `gh api repos/sadhubby/pyrrose-app/code-scanning/default-setup`.
   Expected: `"state": "configured"`, with languages including
   `javascript-typescript` and `actions`.
-- [ ] **Step 3: Commit.** `ci: add dependabot for npm and actions`
+- [x] **Step 3: Commit.** `ci: add dependabot for npm and actions`
 
 ### Task 1.5: Record Phase 1
 
-- [ ] **Step 1: Add a rule to `AGENTS.md`**, under `## Rules`:
+- [x] **Step 1: Add a rule to `AGENTS.md`**, under `## Rules`:
   `- **CI**: work reaches main only through a PR whose required checks pass; never push to main.`
-- [ ] **Step 2: Fill in "As shipped" for Phase 1** on this page,
+- [x] **Step 2: Fill in "As shipped" for Phase 1** on this page,
   including the ruleset id. In `site-hosting.md`, add one line noting
   that `pages.yml` now uses `setup-web`.
 - [ ] **Step 3: Commit.** `docs: record PR checks`, then merge the PR.
@@ -240,6 +244,11 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
     after the test
 - Produces: the environment variable `E2E_BASE_URL`. When set, tests run
   against that address and no local server starts (Phase 3).
+- Service workers are **blocked** in every test except `pwa.spec.js`.
+  Playwright's request routing can miss requests a service worker
+  handles, which would let Spotify, or a count request, reach the real
+  network. Blocking them keeps the fixtures above reliable, most of all
+  on the live site, where the worker is installed.
 
 - [ ] **Step 1: Move `GOLDEN` and `GOLDEN_BOUQUET`** to
   `test/fixtures/links.js` and import them in `link.test.js`.
@@ -258,7 +267,8 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
     - `reuseExistingServer: !process.env.CI`, timeout 120 s
   - `use`: `reducedMotion: 'reduce'` (the viewer skips the stems growing
     in and goes straight to `data-state="bouquet"`),
-    `trace: 'retain-on-failure'`, `screenshot: 'only-on-failure'`
+    `serviceWorkers: 'block'`, `trace: 'retain-on-failure'`,
+    `screenshot: 'only-on-failure'`
   - projects:
     - `desktop`: `devices['Desktop Chrome']`
     - `phone`: `devices['Pixel 7']`
@@ -354,7 +364,9 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
 
 **Files:**
 - Create: `web/e2e/pwa.spec.js` (runs in the `desktop` project only; skip
-  it with `test.skip(testInfo.project.name !== 'desktop')`)
+  it with `test.skip(testInfo.project.name !== 'desktop')`). It is the one
+  file that allows service workers:
+  `test.use({ serviceWorkers: 'allow' })`.
 
 - [ ] **Step 1: Test `'has a manifest that starts on the creator'`.**
   Read the `link[rel=manifest]` href from `''`, then fetch it with
@@ -454,7 +466,10 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
 
 - [ ] **Step 1: Add the job `smoke`** (`name: live site check`,
   `needs: deploy`).
-  - checkout, `setup-web`
+  - checkout with `ref: ${{ inputs.ref || github.sha }}`, the same
+    commit the build job deployed. Until Phase 6 adds the `ref` input
+    this is just `github.sha`. Without it, a rollback would wait for
+    `main`'s commit and time out. Then `setup-web`.
   - restore the Playwright cache as in Task 2.5, then
     `npx playwright install --with-deps chromium webkit`
   - `node scripts/waitForDeploy.js "$SITE_URL" "$(git rev-parse HEAD)"`
@@ -603,7 +618,10 @@ are noisy, so a red result here is a prompt to look, not a hard block.
       write both tables into `report.md`
     - `gh pr comment ${{ github.event.pull_request.number }} --body-file report.md --edit-last --create-if-none`
       with `GH_TOKEN: ${{ github.token }}`, so the PR keeps one comment
-      that is updated in place
+      that is updated in place. Skip this step on Dependabot and fork PRs
+      (`if: github.actor != 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository`),
+      where the token is read-only; write the tables to
+      `$GITHUB_STEP_SUMMARY` on every PR instead.
     - fail the job if either comparison failed
 - [ ] **Step 2: Push and check.** Expected: one comment on the PR with
   both tables. A second push edits that comment instead of adding
@@ -715,8 +733,10 @@ If the user prefers no analytics provider, skip this phase.
   - They do nothing when the endpoint is unset (dev, PR builds), when
     `navigator.globalPrivacyControl === true`, or when
     `navigator.doNotTrack === '1'`.
-  - They send with `fetch(url, { mode: 'no-cors', keepalive: true })`
-    and never throw. They use `fetch` rather than `sendBeacon` so that
+  - They send with
+    `fetch(url, { mode: 'no-cors', keepalive: true, credentials: 'omit', referrerPolicy: 'no-referrer' })`
+    and never throw. Browsers already leave the fragment out of the
+    `Referer` header; `no-referrer` drops the header entirely. They use `fetch` rather than `sendBeacon` so that
     Playwright can intercept the request in every browser, which
     Tasks 2.1 and 5.3 rely on.
 - Where each event fires:
@@ -786,8 +806,8 @@ If the user prefers no analytics provider, skip this phase.
 - [ ] **Step 1: Add a `ref` input.** Give `workflow_dispatch` an optional
   string input `ref`, and check out with
   `ref: ${{ inputs.ref || github.sha }}`. `version.json` already records
-  `git rev-parse HEAD` (Task 3.1), so the live check waits for the right
-  commit.
+  `git rev-parse HEAD` (Task 3.1), and the `smoke` job checks out the
+  same ref (Task 3.2), so the live check waits for the right commit.
 - [ ] **Step 2: Commit and merge.** Commit
   `ci: redeploy any commit by hand`, then merge.
 - [ ] **Step 3 (Ask first): Practise once.** This briefly puts an older
@@ -829,7 +849,11 @@ If the user prefers no analytics provider, skip this phase.
   every PR, docs included, and the job takes about a minute. The
   not-required `budgets.yml` keeps its filter.
 - **The ruleset is kept in the repo** (`.github/rulesets/main.json`), so
-  a settings change is reviewed like code.
+  a settings change is reviewed like code. Admins may bypass it only
+  through a PR, as an escape hatch if Actions is down (2026-12-10).
+- **Service workers are off in browser tests** except the offline test,
+  so request routing always sees count and Spotify requests (review,
+  2026-12-10).
 - **One set of browser tests, three uses:** PRs against a local preview,
   each deploy against the live site, and the daily check. The address is
   chosen with `E2E_BASE_URL`.
@@ -851,4 +875,20 @@ If the user prefers no analytics provider, skip this phase.
 
 ## As shipped
 
-(Filled in per phase.)
+### Phase 1: checks on every PR (2026-12-10, PR #23)
+
+| What | As shipped |
+| :- | :- |
+| `ci.yml` | `test and build` on every PR and by hand; `pages.yml` and `ci.yml` share `.github/actions/setup-web` |
+| Red, then green | Passed on the first push; a broken `math.test.js:13` failed the check and its log named the assertion; green again after the commit was dropped |
+| Ruleset `main` | id `29203826`, active on the default branch: deletion, non-fast-forward, PR required (0 approvals), `test and build` required; admins bypass only through a PR |
+| Dependabot | npm in `/web` (dev dependencies grouped, at most 5 PRs) and GitHub Actions, weekly |
+| CodeQL | Default setup, default suite, `actions` and `javascript-typescript`; not a required check |
+
+Changed from the plan:
+- Dependabot's GitHub Actions entry lists `directories: [/, /.github/actions/*]`
+  instead of `directory: /`. `/` only reads `.github/workflows/`, so the
+  `actions/setup-node` pin inside `setup-web` would never be updated.
+
+Still to do: Task 1.2 step 4 (a PR with no `web/` changes gets the check)
+runs after PR #23 merges.
