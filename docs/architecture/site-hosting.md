@@ -1,7 +1,7 @@
 # Putting Pyrrose online (Phase G)
 
 Status: Complete
-Last updated: 2026-12-05
+Last updated: 2026-12-10
 
 ## Overview
 
@@ -53,6 +53,9 @@ Anti-goals:
   - runs on pushes to `main` that change `web/` or the workflow, and by hand
   - Node 24, `npm ci` in `web/`, `npm test`, then `npm run build` with
     `SITE_URL=https://sadhubby.github.io/pyrrose-app/`
+  - since 2026-12-10 the Node and `npm ci` steps come from the shared
+    `.github/actions/setup-web` action, which PR checks (`ci.yml`) use too;
+    see `ci-health-analytics.md`
   - publishes `web/dist` with `actions/upload-pages-artifact` and
     `actions/deploy-pages`; one deploy at a time
 - **Pages turned on** with "GitHub Actions" as its source, through the `gh`

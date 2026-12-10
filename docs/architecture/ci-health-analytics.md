@@ -1,6 +1,6 @@
 # CI, site health and analytics (practice plan)
 
-Status: Draft
+Status: In progress
 Last updated: 2026-12-10
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -109,13 +109,13 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
 - Produces: the check named **`test and build`** (job id `test`). Phases
   1 and 2 make it required.
 
-- [ ] **Step 1: Lint the current workflows.**
+- [x] **Step 1: Lint the current workflows.**
   Run `podman run --rm -v "$PWD:/repo:Z" -w /repo docker.io/rhysd/actionlint:latest -color`
   (or `docker` in place of `podman`). Expected: no output, exit 0.
-- [ ] **Step 2: Write `setup-web/action.yml`.** It is a composite action,
+- [x] **Step 2: Write `setup-web/action.yml`.** It is a composite action,
   and each `run` step sets `shell: bash` and
   `working-directory: ${{ inputs.dir }}`.
-- [ ] **Step 3: Write `ci.yml`.**
+- [x] **Step 3: Write `ci.yml`.**
   - `name: CI`
   - triggers: `on: pull_request` with **no `paths:` filter**, plus
     `workflow_dispatch`
@@ -124,24 +124,24 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
   - job `test`, `name: test and build`: checkout, `setup-web`,
     `npm test`, then `npm run build` with
     `SITE_URL: https://sadhubby.github.io/pyrrose-app/`
-- [ ] **Step 4: Switch `pages.yml` to the action.** Replace its
+- [x] **Step 4: Switch `pages.yml` to the action.** Replace its
   setup-node and `npm ci` steps with `uses: ./.github/actions/setup-web`,
   and add `'.github/actions/**'` to its `push.paths`, so a change to the
   action is tested and deployed on `main`. Nothing else changes.
-- [ ] **Step 5: Run actionlint again.** Expected: no output.
-- [ ] **Step 6: Commit.** `ci: run tests and build on every pull request`
+- [x] **Step 5: Run actionlint again.** Expected: no output.
+- [x] **Step 6: Commit.** `ci: run tests and build on every pull request`
 
 ### Task 1.2: Watch it go red, then green
 
-- [ ] **Step 1: Push the branch and open a PR.**
+- [x] **Step 1: Push the branch and open a PR.**
   Run `git push -u origin ci/pr-checks`, then `gh pr create --fill`.
   Then run `gh pr checks --watch`. Expected: `test and build` passes.
-- [ ] **Step 2: Break a test on purpose.** In `web/test/math.test.js`,
+- [x] **Step 2: Break a test on purpose.** In `web/test/math.test.js`,
   change one expected number, commit
   `test: break on purpose (to be removed)`, and push.
   `gh pr checks --watch` should then show `test and build` failing. Open
   the run with `gh run view --log-failed` and find the failing assertion.
-- [ ] **Step 3: Remove the broken commit.**
+- [x] **Step 3: Remove the broken commit.**
   Run `git reset --hard HEAD~1 && git push --force-with-lease`.
   Expected: the check is green again.
 - [ ] **Step 4: Check that a PR with no `web/` changes gets the check**
@@ -160,7 +160,7 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
 - Produces: a ruleset named `main` on the default branch, which requires
   the check `test and build`. Task 2.5 adds `browser tests` to it.
 
-- [ ] **Step 1: Write `main.json`.**
+- [x] **Step 1: Write `main.json`.**
   - `"target": "branch"`, `"enforcement": "active"`
   - conditions: `ref_name.include = ["~DEFAULT_BRANCH"]`
   - `bypass_actors`: repository admins only, in pull-request mode
@@ -175,36 +175,36 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
     - `required_status_checks` with
       `[{ "context": "test and build" }]` and
       `strict_required_status_checks_policy: false`
-- [ ] **Step 2 (Ask first): Apply it.**
+- [x] **Step 2 (Ask first): Apply it.**
   Run `gh api -X POST repos/sadhubby/pyrrose-app/rulesets --input .github/rulesets/main.json`
   and note the returned `id` in this page's "As shipped" section.
-- [ ] **Step 3: Verify.**
+- [x] **Step 3: Verify.**
   Run `gh api repos/sadhubby/pyrrose-app/rules/branches/main`. Expected:
   the list holds `pull_request`, `required_status_checks`, `deletion` and
   `non_fast_forward`. On the open PR, `test and build` is marked Required.
-- [ ] **Step 4: Commit.** `ci: protect main with a ruleset`
+- [x] **Step 4: Commit.** `ci: protect main with a ruleset`
 
 ### Task 1.4: Dependabot and CodeQL
 
 **Files:**
 - Create: `.github/dependabot.yml`
 
-- [ ] **Step 1: Write `dependabot.yml`.**
+- [x] **Step 1: Write `dependabot.yml`.**
   - `npm` in `/web`: weekly, `open-pull-requests-limit: 5`, every dev
     dependency in one group `dev-dependencies`
   - `github-actions` in `/`: weekly
-- [ ] **Step 2 (Ask first): Turn on CodeQL default setup.**
+- [x] **Step 2 (Ask first): Turn on CodeQL default setup.**
   Run `gh api -X PATCH repos/sadhubby/pyrrose-app/code-scanning/default-setup -f state=configured -f query_suite=default`.
   Verify with `gh api repos/sadhubby/pyrrose-app/code-scanning/default-setup`.
   Expected: `"state": "configured"`, with languages including
   `javascript-typescript` and `actions`.
-- [ ] **Step 3: Commit.** `ci: add dependabot for npm and actions`
+- [x] **Step 3: Commit.** `ci: add dependabot for npm and actions`
 
 ### Task 1.5: Record Phase 1
 
-- [ ] **Step 1: Add a rule to `AGENTS.md`**, under `## Rules`:
+- [x] **Step 1: Add a rule to `AGENTS.md`**, under `## Rules`:
   `- **CI**: work reaches main only through a PR whose required checks pass; never push to main.`
-- [ ] **Step 2: Fill in "As shipped" for Phase 1** on this page,
+- [x] **Step 2: Fill in "As shipped" for Phase 1** on this page,
   including the ruleset id. In `site-hosting.md`, add one line noting
   that `pages.yml` now uses `setup-web`.
 - [ ] **Step 3: Commit.** `docs: record PR checks`, then merge the PR.
@@ -875,4 +875,20 @@ If the user prefers no analytics provider, skip this phase.
 
 ## As shipped
 
-(Filled in per phase.)
+### Phase 1: checks on every PR (2026-12-10, PR #23)
+
+| What | As shipped |
+| :- | :- |
+| `ci.yml` | `test and build` on every PR and by hand; `pages.yml` and `ci.yml` share `.github/actions/setup-web` |
+| Red, then green | Passed on the first push; a broken `math.test.js:13` failed the check and its log named the assertion; green again after the commit was dropped |
+| Ruleset `main` | id `29203826`, active on the default branch: deletion, non-fast-forward, PR required (0 approvals), `test and build` required; admins bypass only through a PR |
+| Dependabot | npm in `/web` (dev dependencies grouped, at most 5 PRs) and GitHub Actions, weekly |
+| CodeQL | Default setup, default suite, `actions` and `javascript-typescript`; not a required check |
+
+Changed from the plan:
+- Dependabot's GitHub Actions entry lists `directories: [/, /.github/actions/*]`
+  instead of `directory: /`. `/` only reads `.github/workflows/`, so the
+  `actions/setup-node` pin inside `setup-web` would never be updated.
+
+Still to do: Task 1.2 step 4 (a PR with no `web/` changes gets the check)
+runs after PR #23 merges.

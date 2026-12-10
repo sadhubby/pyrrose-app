@@ -27,3 +27,5 @@ Engine internals: docs/architecture/ascii-engine.md · new flowers: docs/guides/
 - Session context and docs follow `.claude/skills/serialize-context/SKILL.md`.
 
 ## Rules
+
+- **CI**: work reaches main only through a PR whose required checks pass; never push to main.
