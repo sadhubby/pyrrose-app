@@ -58,6 +58,11 @@ Anti-goals:
     see `ci-health-analytics.md`
   - publishes `web/dist` with `actions/upload-pages-artifact` and
     `actions/deploy-pages`; one deploy at a time
+  - since 2026-12-11 the build writes `dist/version.json` (the deployed
+    commit and run), and a `live site check` job waits until Pages serves
+    that commit, then runs the browser tests against the live site;
+    `health.yml` runs the same tests daily and reports through a
+    `site-health` issue (see `ci-health-analytics.md`, Phase 3)
 - **Pages turned on** with "GitHub Actions" as its source, through the `gh`
   command line (the user asked for this on 2026-12-05).
 - **Retiring the old project** (the plan's migration step):
