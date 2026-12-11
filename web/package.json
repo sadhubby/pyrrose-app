@@ -9,9 +9,11 @@
     "build": "vite build",
     "preview": "vite preview --host",
     "test": "vitest run",
-    "bench": "node scripts/bench.js"
+    "bench": "node scripts/bench.js",
+    "e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "vite": "^8.4.1",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"

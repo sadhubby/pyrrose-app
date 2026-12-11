@@ -1,7 +1,8 @@
-# Runs the unit tests and the build on every pull request. "test and build"
-# is a required check on main, so it has no paths: filter (a required check
-# that never reports would block docs-only PRs forever).
-# Plan: docs/architecture/ci-health-analytics.md (Phase 1).
+# Runs the unit tests, the build and the browser tests on every pull request.
+# "test and build" and "browser tests" are required checks on main, so the
+# workflow has no paths: filter (a required check that never reports would
+# block docs-only PRs forever).
+# Plan: docs/architecture/ci-health-analytics.md (Phases 1 and 2).
 name: CI
 
 on:
@@ -29,3 +30,28 @@ jobs:
       - run: npm run build
         env:
           SITE_URL: https://sadhubby.github.io/pyrrose-app/
+
+  browser:
+    name: browser tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-web
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
+      # --with-deps installs the system libraries even on a cache hit.
+      - run: npx playwright install --with-deps chromium webkit
+      # Builds with SITE_URL=http://localhost:4180/pyrrose-app/ and serves it
+      # (playwright.config.js), so every path is tested under the base path.
+      - run: npm run e2e
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: web/playwright-report
+          retention-days: 14

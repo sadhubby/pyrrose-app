@@ -1,7 +1,7 @@
 # CI, site health and analytics (practice plan)
 
 Status: In progress
-Last updated: 2026-12-10
+Last updated: 2026-12-11
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -144,7 +144,7 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
 - [x] **Step 3: Remove the broken commit.**
   Run `git reset --hard HEAD~1 && git push --force-with-lease`.
   Expected: the check is green again.
-- [ ] **Step 4: Check that a PR with no `web/` changes gets the check**
+- [x] **Step 4: Check that a PR with no `web/` changes gets the check**
   (after Phase 1 merges). Run
   `git switch -c test/docs-only-check origin/main && git commit --allow-empty -m "test: docs-only PR check" && git push -u origin HEAD && gh pr create --fill`.
   Expected: `test and build` runs and passes. Close the PR without
@@ -207,7 +207,7 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
 - [x] **Step 2: Fill in "As shipped" for Phase 1** on this page,
   including the ruleset id. In `site-hosting.md`, add one line noting
   that `pages.yml` now uses `setup-web`.
-- [ ] **Step 3: Commit.** `docs: record PR checks`, then merge the PR.
+- [x] **Step 3: Commit.** `docs: record PR checks`, then merge the PR.
 
 ---
 
@@ -250,13 +250,13 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
   network. Blocking them keeps the fixtures above reliable, most of all
   on the live site, where the worker is installed.
 
-- [ ] **Step 1: Move `GOLDEN` and `GOLDEN_BOUQUET`** to
+- [x] **Step 1: Move `GOLDEN` and `GOLDEN_BOUQUET`** to
   `test/fixtures/links.js` and import them in `link.test.js`.
   Run `cd web && npm test`. Expected: every test passes, with no snapshot
   changes.
-- [ ] **Step 2: Install Playwright.**
+- [x] **Step 2: Install Playwright.**
   Run `cd web && npm i -D @playwright/test && npx playwright install chromium webkit`.
-- [ ] **Step 3: Write `playwright.config.js`.**
+- [x] **Step 3: Write `playwright.config.js`.**
   - `testDir: './e2e'`, `testMatch: '**/*.spec.js'` (Vitest only picks up
     `test/**/*.test.js`, so the two never mix)
   - `baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:4180/pyrrose-app/'`
@@ -278,8 +278,8 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
   - `forbidOnly: !!process.env.CI`, `retries: process.env.CI ? 1 : 0`
   - reporter: `[['github'], ['html', { open: 'never' }]]` in CI,
     otherwise `'list'`
-- [ ] **Step 4: Write `e2e/fixtures.js`** as described in Interfaces.
-- [ ] **Step 5: Commit.** `test: set up playwright with shared fixtures`
+- [x] **Step 4: Write `e2e/fixtures.js`** as described in Interfaces.
+- [x] **Step 5: Commit.** `test: set up playwright with shared fixtures`
 
 ### Task 2.2: Landing and recipient page
 
@@ -300,10 +300,10 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
   - `#strip`, `#strip-name`, `#strip-meaning`
   - `#problem`, `#problem-reason`
 
-- [ ] **Step 1: Write `landing.spec.js`.** Test
+- [x] **Step 1: Write `landing.spec.js`.** Test
   `'links to the creator'`: go to `''`. Expect `h1` to have text
   `pyrrose`. Click `#make`. Expect the URL to match `/\/create\/$/`.
-- [ ] **Step 2: Write `recipient.spec.js`, test
+- [x] **Step 2: Write `recipient.spec.js`, test
   `'opens the golden link and shows a flower meaning'`.**
   - go to `` `b/#${GOLDEN}` ``
   - `#card-title` has text `A bouquet from Sam`
@@ -314,15 +314,15 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
   - `#strip` is visible, and `#strip-name` and `#strip-meaning` are not
     empty
   - attach `await page.screenshot()` to the test as `bouquet`
-- [ ] **Step 3: Same file, one test per broken link, generated from a
+- [x] **Step 3: Same file, one test per broken link, generated from a
   table.** Each goes to the address and expects `data-state="problem"`,
   `#problem` visible, and `#problem-reason` containing the text:
   - `b/` → `The link has no bouquet in it.`
   - `b/#2.abc` → `different version of Pyrrose`
   - `b/#1.!!!!` → `may have been cut off`
-- [ ] **Step 4: Run them.** Run `cd web && npm run e2e`. Expected: every
+- [x] **Step 4: Run them.** Run `cd web && npm run e2e`. Expected: every
   test passes in `desktop`, `phone` and `iphone`.
-- [ ] **Step 5: Commit.** `test: browser tests for landing and recipient page`
+- [x] **Step 5: Commit.** `test: browser tests for landing and recipient page`
 
 ### Task 2.3: Creator round trip and draft
 
@@ -342,7 +342,7 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
 - A new browser context starts with an empty `localStorage`, so the
   creator opens on `Shape` with the starter bouquet (3 red roses).
 
-- [ ] **Step 1: Test `'makes a bouquet whose link opens it'`.**
+- [x] **Step 1: Test `'makes a bouquet whose link opens it'`.**
   - go to `create/`; `#step-title` is `Shape`
   - click `#next`; the title is `Flowers`
   - click `+ add a flower`, then `button.pick` with text `Tulip`
@@ -354,10 +354,10 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
   - click `#card-open`; the state is `bouquet`
   - `#note-message` contains `Made in CI`
   - `#groups-a11y` contains `Tulip`
-- [ ] **Step 2: Test `'keeps the draft after a reload'`.** Add a tulip
+- [x] **Step 2: Test `'keeps the draft after a reload'`.** Add a tulip
   as above, then `page.reload()`. Expected: the title is still `Flowers`,
   and the flower list shows a Tulip row.
-- [ ] **Step 3: Run, then commit.** Run `npm run e2e`; expected: all
+- [x] **Step 3: Run, then commit.** Run `npm run e2e`; expected: all
   pass. Commit `test: creator round trip in the browser`.
 
 ### Task 2.4: Offline and install
@@ -368,10 +368,10 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
   file that allows service workers:
   `test.use({ serviceWorkers: 'allow' })`.
 
-- [ ] **Step 1: Test `'has a manifest that starts on the creator'`.**
+- [x] **Step 1: Test `'has a manifest that starts on the creator'`.**
   Read the `link[rel=manifest]` href from `''`, then fetch it with
   `page.request`. Expected: status 200, and `start_url` is `./create/`.
-- [ ] **Step 2: Test `'opens a bouquet link offline'`.**
+- [x] **Step 2: Test `'opens a bouquet link offline'`.**
   - go to `''`
   - wait for
     `page.evaluate(() => navigator.serviceWorker.ready.then(() => true))`
@@ -379,7 +379,7 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
   - `context.setOffline(true)`
   - go to `` `b/#${GOLDEN}` ``
   - `#card-title` is `A bouquet from Sam`
-- [ ] **Step 3: Run, then commit.** Commit `test: offline and install checks`.
+- [x] **Step 3: Run, then commit.** Commit `test: offline and install checks`.
 
 ### Task 2.5: Browser tests in CI, required
 
@@ -390,7 +390,7 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
 **Interfaces:**
 - Produces: the check **`browser tests`** (job id `browser`).
 
-- [ ] **Step 1: Add the job `browser` to `ci.yml`**
+- [x] **Step 1: Add the job `browser` to `ci.yml`**
   (`name: browser tests`).
   - checkout, `setup-web`
   - `actions/cache` on `~/.cache/ms-playwright`, with key
@@ -399,18 +399,18 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
   - `npm run e2e`
   - `actions/upload-artifact` of `web/playwright-report`, with
     `if: ${{ !cancelled() }}` and `retention-days: 14`
-- [ ] **Step 2: Lint, push and watch.** Run actionlint, push, then
+- [x] **Step 2: Lint, push and watch.** Run actionlint, push, then
   `gh pr checks --watch`. Expected: `browser tests` passes. Download the
   report with `gh run download -n playwright-report` and open
   `index.html`; the `bouquet` screenshot is attached for each project.
-- [ ] **Step 3: Break it on purpose.** In `web/src/viewer/strip.js`,
+- [x] **Step 3: Break it on purpose.** In `web/src/viewer/strip.js`,
   stop the strip from showing. Push, and confirm that `browser tests`
   fails and that the report has a trace. Then remove the commit with
   `git reset --hard HEAD~1 && git push --force-with-lease`.
-- [ ] **Step 4 (Ask first): Make the check required.** Add
+- [x] **Step 4 (Ask first): Make the check required.** Add
   `{ "context": "browser tests" }` to `main.json`, then run
   `gh api -X PUT repos/sadhubby/pyrrose-app/rulesets/<id> --input .github/rulesets/main.json`.
-- [ ] **Step 5: Record and commit.** Add the `npm run e2e` command to
+- [x] **Step 5: Record and commit.** Add the `npm run e2e` command to
   `AGENTS.md` under Commands
   (`cd web && npm run e2e` — Playwright, builds and serves under /pyrrose-app/),
   and fill in "As shipped" here. Commit `ci: require browser tests on pull requests`.
@@ -890,5 +890,28 @@ Changed from the plan:
   instead of `directory: /`. `/` only reads `.github/workflows/`, so the
   `actions/setup-node` pin inside `setup-web` would never be updated.
 
-Still to do: Task 1.2 step 4 (a PR with no `web/` changes gets the check)
-runs after PR #23 merges.
+Docs-only PR (Task 1.2 step 4, 2026-12-11): PR #24, an empty commit on
+`main`, got `test and build` and it passed; closed without merging.
+
+### Phase 2: browser tests (2026-12-11, PR #25)
+
+| What | As shipped |
+| :- | :- |
+| Setup | `@playwright/test` 1.66 (dev only), `npm run e2e`; `playwright.config.js` builds with `SITE_URL=http://localhost:4180/pyrrose-app/` and serves it, or tests `E2E_BASE_URL` when set |
+| Fixtures | `e2e/fixtures.js`: Spotify answered with an empty page, `**/count?**` answered 204 and recorded as `countRequests`, any `pageerror` or `console.error` fails the test; service workers blocked except in `pwa.spec.js` |
+| Tests | 9 tests (`landing`, `recipient` with 3 broken links, `creator` round trip and draft, `pwa` manifest and offline) in `desktop`, `phone` (Pixel 7) and `iphone` (iPhone 15, WebKit): 23 pass, 4 skip (the PWA pair outside desktop) |
+| CI | Job `browser tests` in `ci.yml`, about a minute; Playwright browsers cached on the lock file; `playwright-report` kept 14 days with a `bouquet` screenshot per project |
+| Red, then green | Green on the first push (run 48705951288); with the strip hidden on purpose every project failed at `recipient.spec.js:16` and the report held traces (run 48706194218); green again after the commit was dropped |
+| Required | `browser tests` added to ruleset `29203826` beside `test and build` |
+
+Changed from the plan:
+- The flower list is reached with focus and Enter, not a click. It is
+  clipped until focus moves into it (`.sr-list:not(:focus-within)`), so a
+  click never becomes possible; keyboard is the path the list is for.
+- The creator test looks for `/tulip/i` in the flower list: it reads
+  `Red tulip — …`, so the plan's `Tulip` never matched.
+- `actions/cache@v6` and `actions/upload-artifact@v7`, their current majors.
+- WebKit can't start on the Fedora dev machine (Playwright's build wants
+  Ubuntu's `libicu74` and `libjpeg-turbo8`), so locally only `desktop`
+  and `phone` run (`npx playwright test --project=desktop --project=phone`);
+  `iphone` runs in CI.
