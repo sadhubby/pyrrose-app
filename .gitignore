@@ -25,3 +25,8 @@ web/dist/
 
 # Superpowers workspaces and mockups
 .superpowers/
+
+# Playwright and Lighthouse output
+web/test-results/
+web/playwright-report/
+web/lighthouse/
