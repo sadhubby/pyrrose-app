@@ -441,30 +441,30 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
   precaches only `html,js,css,svg,png`, so the service worker never
   serves an old copy.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `'resolves once the live sha matches'`: the fake fetch returns
     `{sha:'old'}` and then `{sha:'new'}`; expect `{ sha: 'new', tries: 2 }`
   - `'treats 404 and bad JSON as not yet'`
   - `'gives up after the timeout'`, with a fake `sleep` that advances a
     fake clock; expect a rejection with `live site still on old after 600 s`
-- [ ] **Step 2: Run.** Run `cd web && npx vitest run test/waitForDeploy.test.js`.
+- [x] **Step 2: Run.** Run `cd web && npx vitest run test/waitForDeploy.test.js`.
   Expected: FAIL (the module is missing).
-- [ ] **Step 3: Implement `waitForDeploy.js`**, then run the tests again.
+- [x] **Step 3: Implement `waitForDeploy.js`**, then run the tests again.
   Expected: PASS.
-- [ ] **Step 4: Change `pages.yml`.**
+- [x] **Step 4: Change `pages.yml`.**
   - Move `SITE_URL` to the workflow-level `env`.
   - After `npm run build`, add
     `printf '{"sha":"%s","run":"%s"}\n' "$(git rev-parse HEAD)" "$GITHUB_RUN_ID" > dist/version.json`.
     It uses `git rev-parse` rather than `$GITHUB_SHA` so the rollback in
     Phase 6 records the commit it actually deployed.
-- [ ] **Step 5: Commit.** `ci: publish version.json and a deploy waiter`
+- [x] **Step 5: Commit.** `ci: publish version.json and a deploy waiter`
 
 ### Task 3.2: Check the live site after each deploy
 
 **Files:**
 - Modify: `.github/workflows/pages.yml`
 
-- [ ] **Step 1: Add the job `smoke`** (`name: live site check`,
+- [x] **Step 1: Add the job `smoke`** (`name: live site check`,
   `needs: deploy`).
   - checkout with `ref: ${{ inputs.ref || github.sha }}`, the same
     commit the build job deployed. Until Phase 6 adds the `ref` input
@@ -478,7 +478,7 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
 
   The Task 2.1 fixture answers count requests, so this run never counts
   as a visit.
-- [ ] **Step 2: Lint, then commit.** Run actionlint. Commit
+- [x] **Step 2: Lint, then commit.** Run actionlint. Commit
   `ci: check the live site after each deploy`.
 
 ### Task 3.3: A daily check that opens and closes an issue
@@ -500,7 +500,7 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
   - `ok`: if there is an open issue, comment `Passing again: <run-url>`
     and close it; otherwise do nothing.
 
-- [ ] **Step 1: Write `health.yml`.**
+- [x] **Step 1: Write `health.yml`.**
   - `on: schedule: [{ cron: '17 6 * * *' }]`, plus `workflow_dispatch`
     with a string input `base_url` (default
     `https://sadhubby.github.io/pyrrose-app/`)
@@ -511,7 +511,7 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
     `bash .github/scripts/health-issue.sh fail "$RUN_URL"`, and with
     `if: success()`, `… ok "$RUN_URL"`. `RUN_URL` is
     `${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}`.
-- [ ] **Step 2: Lint and commit.** Run actionlint and
+- [x] **Step 2: Lint and commit.** Run actionlint and
   `bash -n .github/scripts/health-issue.sh`. Commit
   `ci: daily live check that files an issue`. Then record Phase 3 in
   "As shipped" and merge.
@@ -915,3 +915,24 @@ Changed from the plan:
   Ubuntu's `libicu74` and `libjpeg-turbo8`), so locally only `desktop`
   and `phone` run (`npx playwright test --project=desktop --project=phone`);
   `iphone` runs in CI.
+
+### Phase 3: is the live site working? (2026-12-11, PR #26)
+
+| What | As shipped |
+| :- | :- |
+| `version.json` | Written into `dist/` after the build: `{"sha": "<git rev-parse HEAD>", "run": "<run id>"}`; not precached by the service worker |
+| Deploy waiter | `web/scripts/waitForDeploy.js`: polls `version.json?t=…` with `cache: 'no-store'` every 15 s for up to 10 min; 404, network errors and HTML count as "not yet"; 4 unit tests |
+| `live site check` | Job `smoke` in `pages.yml` after `deploy`: waits for the deployed commit, then runs the browser tests with `E2E_BASE_URL` set to the site; report uploaded on failure |
+| Daily check | `health.yml` at 06:17 UTC and by hand (`base_url` input); `health-issue.sh` opens, comments on and closes one `site-health` issue |
+| Before merging | The browser tests passed against the live site from the dev machine (16 passed in `desktop` and `phone`) |
+
+Changed from the plan:
+- `waitForVersion` also takes `now` (defaults to `Date.now`), so the
+  timeout test can run on a fake clock.
+- The `smoke` checkout uses `ref: ${{ github.sha }}`. `inputs.ref` does
+  not exist until Phase 6 adds it, and actionlint rejects it; Phase 6
+  changes the line to `inputs.ref || github.sha`.
+- `smoke` runs with `contents: read` only; the workflow's
+  `pages: write` and `id-token: write` are for `deploy`.
+- `pages.yml` only runs when `web/` or the workflows change, so a
+  docs-only merge gets no live check; the daily check covers it.
