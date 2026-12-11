@@ -1,7 +1,7 @@
 # CI, site health and analytics (practice plan)
 
 Status: In progress
-Last updated: 2026-12-10
+Last updated: 2026-12-11
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -144,7 +144,7 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
 - [x] **Step 3: Remove the broken commit.**
   Run `git reset --hard HEAD~1 && git push --force-with-lease`.
   Expected: the check is green again.
-- [ ] **Step 4: Check that a PR with no `web/` changes gets the check**
+- [x] **Step 4: Check that a PR with no `web/` changes gets the check**
   (after Phase 1 merges). Run
   `git switch -c test/docs-only-check origin/main && git commit --allow-empty -m "test: docs-only PR check" && git push -u origin HEAD && gh pr create --fill`.
   Expected: `test and build` runs and passes. Close the PR without
@@ -207,7 +207,7 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
 - [x] **Step 2: Fill in "As shipped" for Phase 1** on this page,
   including the ruleset id. In `site-hosting.md`, add one line noting
   that `pages.yml` now uses `setup-web`.
-- [ ] **Step 3: Commit.** `docs: record PR checks`, then merge the PR.
+- [x] **Step 3: Commit.** `docs: record PR checks`, then merge the PR.
 
 ---
 
@@ -890,5 +890,5 @@ Changed from the plan:
   instead of `directory: /`. `/` only reads `.github/workflows/`, so the
   `actions/setup-node` pin inside `setup-web` would never be updated.
 
-Still to do: Task 1.2 step 4 (a PR with no `web/` changes gets the check)
-runs after PR #23 merges.
+Docs-only PR (Task 1.2 step 4, 2026-12-11): PR #24, an empty commit on
+`main`, got `test and build` and it passed; closed without merging.
