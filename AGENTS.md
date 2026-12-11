@@ -18,6 +18,7 @@ Engine internals: docs/architecture/ascii-engine.md · new flowers: docs/guides/
 - `cd web && npm run dev` — http://localhost:4173 (also on LAN): `/` landing, `/create/` creator, `/b/#…` recipient, `/lab/` engine lab
 - `cd web && npm run build && npx vite preview --port 4180` — built site with the service worker (offline, install)
 - `cd web && npm test` — Vitest; `npx vitest -u` to accept new ASCII snapshots
+- `cd web && npm run e2e` — Playwright, builds and serves under /pyrrose-app/ (`npx playwright install chromium webkit` once)
 - `cd web && npm run bench` — render-time benchmark
 
 ## Conventions
