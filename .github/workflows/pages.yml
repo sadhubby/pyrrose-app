@@ -17,6 +17,11 @@ permissions:
   pages: write
   id-token: write
 
+env:
+  # The site's address: its path becomes the build's base, link preview
+  # cards get their picture, and the live check tests it.
+  SITE_URL: https://sadhubby.github.io/pyrrose-app/
+
 # One deploy at a time; a running deploy finishes before the next starts.
 concurrency:
   group: pages
@@ -33,10 +38,11 @@ jobs:
       - uses: ./.github/actions/setup-web
       - run: npm test
       - run: npm run build
-        env:
-          # The site's address: its path becomes the build's base, and link
-          # preview cards get their picture.
-          SITE_URL: https://sadhubby.github.io/pyrrose-app/
+      # Which commit is live: the live check waits for it, and the rollback
+      # (Phase 6) records the commit it actually deployed, hence git
+      # rev-parse rather than $GITHUB_SHA. Workbox doesn't precache .json,
+      # so the service worker never serves an old copy.
+      - run: printf '{"sha":"%s","run":"%s"}\n' "$(git rev-parse HEAD)" "$GITHUB_RUN_ID" > dist/version.json
       - uses: actions/upload-pages-artifact@v5
         with:
           path: web/dist
