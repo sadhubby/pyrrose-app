@@ -56,3 +56,39 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  # Is the live site working? Waits until Pages serves the commit just
+  # deployed (version.json), then runs the browser tests against it. The
+  # fixtures answer analytics count requests, so this never counts as a visit.
+  smoke:
+    name: live site check
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The commit the build job deployed. Phase 6 adds a ref input for
+          # rollbacks and makes this `inputs.ref || github.sha`; without it a
+          # rollback would wait for main's commit and time out.
+          ref: ${{ github.sha }}
+      - uses: ./.github/actions/setup-web
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
+      - run: npx playwright install --with-deps chromium webkit
+      - run: node scripts/waitForDeploy.js "$SITE_URL" "$(git rev-parse HEAD)"
+      - run: npm run e2e
+        env:
+          E2E_BASE_URL: ${{ env.SITE_URL }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() }}
+        with:
+          name: playwright-report
+          path: web/playwright-report
+          retention-days: 14
