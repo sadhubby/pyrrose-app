@@ -1,0 +1,25 @@
+{
+  "ci": {
+    "collect": {
+      "startServerCommand": "npx vite preview --port 4181 --strictPort",
+      "startServerReadyPattern": "4181",
+      "url": [
+        "http://localhost:4181/pyrrose-app/",
+        "http://localhost:4181/pyrrose-app/create/",
+        "http://localhost:4181/pyrrose-app/b/#1.XZBNTgMxDEavUn1sA6JDWyA7hISEoAvEzwZ14Uk9bSCdjOJMS1TNDbgD5-BWHAGlKuqIpe3nJ_vbYs1BrK-hCwVHybfx5a8zVBDmOXRxWkyGxelIQZbUMDQMiaE5Q0EirwT6dYvK-Q0HaAQveWK887uS57uqrSP0Wad6ZGydbXpoYuf85kAX3Uyhss5l-nULO4dGSWWS4zIwxWVfPFNYBOaaQzrA3BpyqYmt_LPGQNbZenFA7Tr9YzaBGuj9-D1QFXu3HpkLKs4JnUKwZZkD25NC0dZ9ks8uxpdmF1ZyOb5I1kneJGO4jjk_NEzBCWYKtY-cZdFD48rxBxSq4FfQeKQVFFYsQoss-vn6_B7c-DBIvlUDchtKcpLF4vNrW0jjo63SUyDzfpuPG7X3z5Pl9Pptens-ng6vinj3_HCNrvsF"
+      ],
+      "numberOfRuns": 3
+    },
+    "assert": {
+      "assertions": {
+        "categories:accessibility": ["error", { "minScore": 0.9 }],
+        "categories:best-practices": ["warn", { "minScore": 0.9 }],
+        "categories:performance": ["warn", { "minScore": 0.8 }]
+      }
+    },
+    "upload": {
+      "target": "filesystem",
+      "outputDir": "./lighthouse"
+    }
+  }
+}

@@ -1,7 +1,8 @@
 # Compares render speed and bundle size with the PR's base and keeps one PR
 # comment with both tables, updated on each push. Not a required check:
 # shared runners are noisy, so red here is a prompt to look, not a block.
-# That is also why a paths: filter is fine here (unlike ci.yml).
+# That is also why a paths: filter is fine here (unlike ci.yml). A second job
+# runs Lighthouse on the built site and uploads the reports as an artifact.
 # Plan: docs/architecture/ci-health-analytics.md (Phase 4).
 name: Budgets
 
@@ -83,3 +84,26 @@ jobs:
         run: |
           echo "::error::speed: ${{ steps.compare.outputs.bench }}, size: ${{ steps.compare.outputs.size }} (see the PR comment or the step summary)"
           exit 1
+
+  lighthouse:
+    name: lighthouse
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-web
+      # lighthouserc.json serves this build on 4181 and checks the landing
+      # page, the creator and a recipient link. Accessibility under 0.9 fails;
+      # best practices and performance only warn. Uses the runner's Chrome.
+      - run: npm run build
+        env:
+          SITE_URL: http://localhost:4181/pyrrose-app/
+      - run: npm run lighthouse
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: lighthouse
+          path: web/lighthouse
+          retention-days: 14
