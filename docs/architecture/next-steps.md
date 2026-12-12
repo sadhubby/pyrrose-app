@@ -1,7 +1,7 @@
 # Next steps
 
 Status: In progress
-Last updated: 2026-12-06
+Last updated: 2026-12-12
 
 ## Overview
 
@@ -75,11 +75,12 @@ From `docs/guides/bouquet-research.md`, none of them needed:
 
 ## 4. CI, site health and analytics (practice)
 
-Planned 2026-12-10 in [ci-health-analytics.md](ci-health-analytics.md):
-checks on every PR, browser tests, a live-site check after each deploy
-and daily, speed and size reports, and cookieless analytics that never
-send the note. The user wants these for CI/CD practice; they can run
-alongside the phone checks.
+Planned 2026-12-10 in [ci-health-analytics.md](ci-health-analytics.md)
+for CI/CD practice; it can run alongside the phone checks. Done by
+2026-12-12: checks on every PR, browser tests, a live-site check after
+each deploy and daily, speed and size reports, and rollback by hand.
+Left: Phase 5, cookieless analytics that never send the note (needs a
+GoatCounter account). Release notes (Task 6.2) were skipped.
 
 ## Decisions
 

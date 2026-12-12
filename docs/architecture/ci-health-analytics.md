@@ -803,14 +803,14 @@ If the user prefers no analytics provider, skip this phase.
 **Files:**
 - Modify: `.github/workflows/pages.yml`
 
-- [ ] **Step 1: Add a `ref` input.** Give `workflow_dispatch` an optional
+- [x] **Step 1: Add a `ref` input.** Give `workflow_dispatch` an optional
   string input `ref`, and check out with
   `ref: ${{ inputs.ref || github.sha }}`. `version.json` already records
   `git rev-parse HEAD` (Task 3.1), and the `smoke` job checks out the
   same ref (Task 3.2), so the live check waits for the right commit.
-- [ ] **Step 2: Commit and merge.** Commit
+- [x] **Step 2: Commit and merge.** Commit
   `ci: redeploy any commit by hand`, then merge.
-- [ ] **Step 3 (Ask first): Practise once.** This briefly puts an older
+- [x] **Step 3 (Ask first): Practise once.** This briefly puts an older
   site live.
   - Run `gh workflow run pages.yml -f ref=<the commit before the merge>`.
     Expected: `curl -s https://sadhubby.github.io/pyrrose-app/version.json`
@@ -820,6 +820,9 @@ If the user prefers no analytics provider, skip this phase.
   lasts only until the fix is merged.
 
 ### Task 6.2 (optional): Release notes with release-please
+
+Skipped (2026-12-12): the user chose not to add release notes. The
+steps stay here in case they're wanted later.
 
 **Files:**
 - Create: `.github/workflows/release.yml`
@@ -960,3 +963,18 @@ Changed from the plan:
   `web/.lighthouseci/` (Lighthouse CI's scratch folder) is git-ignored.
 - The first PR has no speed baseline (its base has no `--json`), as
   planned; the size table compares from the start.
+
+### Phase 6: rollback (2026-12-12, PR #29)
+
+| What | As shipped |
+| :- | :- |
+| `ref` input | `pages.yml`'s `workflow_dispatch` takes an optional `ref`; `build` and `live site check` both check out `inputs.ref \|\| github.sha` |
+| Practice | Rolled back to `ac59341` (run 48988609436): `version.json` showed it and the live check passed on the first try; `gh workflow run pages.yml` put `3472968` (`main`) back (run 48988827673), live check passed |
+| Release notes | Task 6.2 skipped by the user's choice |
+
+Changed from the plan:
+- The input's description says it needs a commit from PR #26 or later:
+  older commits have no browser tests or deploy waiter, so their live
+  check would fail.
+- `site-hosting.md`, the contract `pages.yml` names, documents the
+  rollback too.
