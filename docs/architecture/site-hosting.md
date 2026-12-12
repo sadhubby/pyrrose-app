@@ -1,7 +1,7 @@
 # Putting Pyrrose online (Phase G)
 
 Status: Complete
-Last updated: 2026-12-10
+Last updated: 2026-12-12
 
 ## Overview
 
@@ -58,6 +58,11 @@ Anti-goals:
     see `ci-health-analytics.md`
   - publishes `web/dist` with `actions/upload-pages-artifact` and
     `actions/deploy-pages`; one deploy at a time
+  - since 2026-12-12 it can put an older commit back online (a rollback):
+    `gh workflow run pages.yml -f ref=<sha>` builds, deploys and live-checks
+    that commit; `gh workflow run pages.yml` returns to `main`, as does the
+    next merge. It needs a commit from PR #26 or later, which added the
+    live check; see `ci-health-analytics.md` (Phase 6)
   - since 2026-12-11 the build writes `dist/version.json` (the deployed
     commit and run), and a `live site check` job waits until Pages serves
     that commit, then runs the browser tests against the live site;

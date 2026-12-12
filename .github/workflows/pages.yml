@@ -1,5 +1,7 @@
 # Publishes web/ to https://sadhubby.github.io/pyrrose-app/ on every merge to
 # main. Tests run first; if they fail, nothing is deployed.
+# Rollback: run it by hand with a ref to put an older commit live until the
+# next merge (gh workflow run pages.yml -f ref=<sha>).
 # Contract: docs/architecture/site-hosting.md.
 name: Publish site
 
@@ -11,6 +13,11 @@ on:
       - '.github/workflows/pages.yml'
       - '.github/actions/**'
   workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit, tag or branch to deploy (empty = main). Needs PR #26 or later, which added the live check.
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -35,6 +42,8 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
       - uses: ./.github/actions/setup-web
       - run: npm test
       - run: npm run build
@@ -72,10 +81,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # The commit the build job deployed. Phase 6 adds a ref input for
-          # rollbacks and makes this `inputs.ref || github.sha`; without it a
-          # rollback would wait for main's commit and time out.
-          ref: ${{ github.sha }}
+          # The commit the build job deployed, so a rollback waits for that
+          # commit's version.json and runs that commit's browser tests.
+          ref: ${{ inputs.ref || github.sha }}
       - uses: ./.github/actions/setup-web
       - uses: actions/cache@v6
         with:
