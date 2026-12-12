@@ -10,6 +10,7 @@
     "preview": "vite preview --host",
     "test": "vitest run",
     "bench": "node scripts/bench.js",
+    "bench:json": "node scripts/bench.js --json",
     "e2e": "playwright test"
   },
   "devDependencies": {

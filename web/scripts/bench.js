@@ -1,5 +1,8 @@
 // Render-time benchmark: a bouquet-sized load (30 roses on a dome) rendered
 // repeatedly into a desktop-sized grid. Run with `npm run bench`.
+// `--json` (npm run bench:json) prints one JSON line to stdout,
+// {"node":"v24…","cases":[{"label":…,"ms":…},…]}, and the usual lines to
+// stderr; scripts/compareBench.js compares two of them.
 import { DEG, createCamera, frameDistance } from '../src/engine/math.js';
 import { appendCloud, computeBounds, createCloud } from '../src/engine/sample.js';
 import { createGrid, render } from '../src/engine/raster.js';
@@ -13,6 +16,10 @@ import extras from '../src/catalog/extras.json' with { type: 'json' };
 
 const FRAMES = 200;
 const STEMS = 30;
+const JSON_OUT = process.argv.includes('--json');
+/** @type {{ label: string, ms: number }[]} */
+const cases = [];
+const log = JSON_OUT ? console.error : console.log;
 
 function bouquet(detail) {
   const rose = createCloud();
@@ -40,11 +47,12 @@ function bench(label, cloud, W, H, opts = {}) {
     render(cloud, cam, grid, opts);
   }
   const ms = (performance.now() - t0) / FRAMES;
-  console.log(`${label.padEnd(34)} ${String(cloud.n).padStart(7)} pts  ${W}×${H}  ${ms.toFixed(2)} ms/frame`);
+  cases.push({ label, ms: Math.round(ms * 1000) / 1000 });
+  log(`${label.padEnd(34)} ${String(cloud.n).padStart(7)} pts  ${W}×${H}  ${ms.toFixed(2)} ms/frame`);
   return ms;
 }
 
-console.log(`node ${process.version}, ${FRAMES} frames each\n`);
+log(`node ${process.version}, ${FRAMES} frames each\n`);
 const single = createCloud();
 buildRose(single);
 bench('1 rose, detail 1', single, 140, 46);
@@ -60,7 +68,7 @@ for (const detail of [0.6, 1]) {
   const { cloud } = buildBouquet(mixed, catalogs, { detail });
   const buildMs = performance.now() - t0;
   bench(`mixed preset, detail ${detail}`, cloud, 140, 46);
-  console.log(`${''.padEnd(34)} built in ${buildMs.toFixed(0)} ms`);
+  log(`${''.padEnd(34)} built in ${buildMs.toFixed(0)} ms`);
   if (detail === 0.6) {
     bench('mixed 0.6, mid-assembly reveal', cloud, 140, 46, { reveal: midReveal(cloud) });
     const whole = midReveal(cloud);
@@ -68,6 +76,7 @@ for (const detail of [0.6, 1]) {
     bench('mixed 0.6, reveal all (check cost)', cloud, 140, 46, { reveal: whole });
   }
 }
+if (JSON_OUT) console.log(JSON.stringify({ node: process.version, cases }));
 
 /** Every object on the +y axis, revealed to the middle of its height. */
 function midReveal(cloud) {
