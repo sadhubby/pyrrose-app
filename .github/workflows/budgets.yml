@@ -1,0 +1,109 @@
+# Compares render speed and bundle size with the PR's base and keeps one PR
+# comment with both tables, updated on each push. Not a required check:
+# shared runners are noisy, so red here is a prompt to look, not a block.
+# That is also why a paths: filter is fine here (unlike ci.yml). A second job
+# runs Lighthouse on the built site and uploads the reports as an artifact.
+# Plan: docs/architecture/ci-health-analytics.md (Phase 4).
+name: Budgets
+
+on:
+  pull_request:
+    paths: ['web/**']
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: budgets-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  budgets:
+    name: speed and size
+    runs-on: ubuntu-latest
+    env:
+      SITE_URL: https://sadhubby.github.io/pyrrose-app/
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: head
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      # The action lives under head/ in this job.
+      - uses: ./head/.github/actions/setup-web
+        with:
+          dir: head/web
+      - uses: ./head/.github/actions/setup-web
+        with:
+          dir: base/web
+      - name: build both
+        run: |
+          (cd head/web && npm run build)
+          (cd base/web && npm run build)
+      - name: bench both
+        run: |
+          (cd head/web && npm run -s bench:json > ../../head-bench.json)
+          # Bases from before Phase 4 have no --json flag: no baseline then.
+          if grep -q -- '--json' base/web/scripts/bench.js; then
+            (cd base/web && npm run -s bench:json > ../../base-bench.json)
+          fi
+      - name: compare
+        id: compare
+        run: |
+          base_bench=-
+          [ -s base-bench.json ] && base_bench=../../base-bench.json
+          {
+            echo '### Speed (ms per frame, lower is better)'
+            echo
+            (cd head/web && node scripts/compareBench.js "$base_bench" ../../head-bench.json) && bench=ok || bench=fail
+            echo
+            echo '### Size (gzipped)'
+            echo
+            (cd head/web && node scripts/sizeReport.js dist ../../base/web/dist) && size=ok || size=fail
+            echo
+            echo "<sub>Compared with ${BASE_SHA:0:7}. Runners are noisy: a slower case fails only if it is 25% and 0.5 ms slower.</sub>"
+          } > report.md
+          echo "bench=$bench" >> "$GITHUB_OUTPUT"
+          echo "size=$size" >> "$GITHUB_OUTPUT"
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      # Dependabot and fork PRs get a read-only token: the step summary only.
+      - name: comment on the PR
+        if: github.actor != 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
+        run: gh pr comment "$PR" --repo "$REPO" --body-file report.md --edit-last --create-if-none
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+      - name: fail if a budget failed
+        if: steps.compare.outputs.bench == 'fail' || steps.compare.outputs.size == 'fail'
+        run: |
+          echo "::error::speed: ${{ steps.compare.outputs.bench }}, size: ${{ steps.compare.outputs.size }} (see the PR comment or the step summary)"
+          exit 1
+
+  lighthouse:
+    name: lighthouse
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-web
+      # lighthouserc.json serves this build on 4181 and checks the landing
+      # page, the creator and a recipient link. Accessibility under 0.9 fails;
+      # best practices and performance only warn. Uses the runner's Chrome.
+      - run: npm run build
+        env:
+          SITE_URL: http://localhost:4181/pyrrose-app/
+      - run: npm run lighthouse
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: lighthouse
+          path: web/lighthouse
+          retention-days: 14

@@ -1,7 +1,7 @@
 # CI, site health and analytics (practice plan)
 
 Status: In progress
-Last updated: 2026-12-11
+Last updated: 2026-12-12
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -515,7 +515,7 @@ Phases 1–3 matter most. Phases 4–6 can wait or be skipped.
   `bash -n .github/scripts/health-issue.sh`. Commit
   `ci: daily live check that files an issue`. Then record Phase 3 in
   "As shipped" and merge.
-- [ ] **Step 3 (Ask first, after the merge):** `gh workflow run` only
+- [x] **Step 3 (Ask first, after the merge):** `gh workflow run` only
   works for workflows on the default branch, so these runs happen after
   merging.
   - Run `gh workflow run health.yml -f base_url=https://sadhubby.github.io/does-not-exist/`
@@ -555,18 +555,18 @@ are noisy, so a red result here is a prompt to look, not a hard block.
   `node scripts/compareBench.js <base.json|-> <head.json>`. `-` means no
   baseline. It prints the table and exits 1 if anything failed.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - identical runs → `failed` is empty
   - 30% and 1 ms slower → that label is in `failed`
   - 50% but only 0.2 ms slower → not failed (the noise floor)
   - a case only in head → `baseMs: null`, not failed
   - a case only in base → left out
-- [ ] **Step 2: Run** `npx vitest run test/compareBench.test.js`.
+- [x] **Step 2: Run** `npx vitest run test/compareBench.test.js`.
   Expected: FAIL.
-- [ ] **Step 3: Implement** `compareBench.js` and the `--json` flag.
+- [x] **Step 3: Implement** `compareBench.js` and the `--json` flag.
   Then run the tests (PASS), and run `npm run bench:json | node -e "JSON.parse(require('fs').readFileSync(0,'utf8'))"`.
   Expected: exit 0.
-- [ ] **Step 4: Commit.** `ci: bench output as JSON and a comparison`
+- [x] **Step 4: Commit.** `ci: bench output as JSON and a comparison`
 
 ### Task 4.2: Bundle size report
 
@@ -585,22 +585,22 @@ are noisy, so a red result here is a prompt to look, not a hard block.
 - `export function sizeTable(result) → string`
 - When run as a script it takes `node scripts/sizeReport.js <headDist> [baseDist]`.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - the hash is stripped (`words-CneJ4nA6.js` → `words.js`,
     `pictureWorker-BdW6OsFK.js` → `pictureWorker.js`)
   - over budget → failed
   - grew 11% → failed
   - shrank → not failed
   - no base → only the budget applies
-- [ ] **Step 2: Run** (FAIL), **implement, run** (PASS).
-- [ ] **Step 3: Commit.** `ci: bundle size report`
+- [x] **Step 2: Run** (FAIL), **implement, run** (PASS).
+- [x] **Step 3: Commit.** `ci: bundle size report`
 
 ### Task 4.3: The PR comment workflow
 
 **Files:**
 - Create: `.github/workflows/budgets.yml`
 
-- [ ] **Step 1: Write `budgets.yml`.**
+- [x] **Step 1: Write `budgets.yml`.**
   - `on: pull_request` with `paths: ['web/**']`. A path filter is fine
     here because the check is not required.
   - `permissions: { contents: read, pull-requests: write }`
@@ -623,10 +623,10 @@ are noisy, so a red result here is a prompt to look, not a hard block.
       where the token is read-only; write the tables to
       `$GITHUB_STEP_SUMMARY` on every PR instead.
     - fail the job if either comparison failed
-- [ ] **Step 2: Push and check.** Expected: one comment on the PR with
+- [x] **Step 2: Push and check.** Expected: one comment on the PR with
   both tables. A second push edits that comment instead of adding
   another.
-- [ ] **Step 3: Commit.** `ci: comment speed and size changes on PRs`
+- [x] **Step 3: Commit.** `ci: comment speed and size changes on PRs`
 
 ### Task 4.4: Lighthouse
 
@@ -653,14 +653,14 @@ are noisy, so a red result here is a prompt to look, not a hard block.
   - `upload.target: "filesystem"`, `outputDir: "./lighthouse"`. Reports
     stay in this repo's artifacts rather than being uploaded publicly.
 
-- [ ] **Step 1: Run it locally.** Run
+- [x] **Step 1: Run it locally.** Run
   `cd web && SITE_URL=http://localhost:4181/pyrrose-app/ npm run build && npm run lighthouse`.
   If accessibility scores below 0.9, set `minScore` to the current score
   rounded down to 0.05. Then list the failing audits under "Follow-ups"
   on this page instead of fixing them in this PR.
-- [ ] **Step 2: Add the `lighthouse` job** (`name: lighthouse`): build,
+- [x] **Step 2: Add the `lighthouse` job** (`name: lighthouse`): build,
   `npm run lighthouse`, then upload `web/lighthouse` as an artifact.
-- [ ] **Step 3: Commit, record, merge.** Commit
+- [x] **Step 3: Commit, record, merge.** Commit
   `ci: lighthouse scores on PRs`. Record "As shipped", including the
   first scores.
 
@@ -936,3 +936,27 @@ Changed from the plan:
   `pages: write` and `id-token: write` are for `deploy`.
 - `pages.yml` only runs when `web/` or the workflows change, so a
   docs-only merge gets no live check; the daily check covers it.
+
+Practice runs (Task 3.3 step 3, 2026-12-12): against a missing address
+the daily check failed and opened issue #27 (run 48985546141); run again
+normally, it passed, commented "Passing again" and closed #27 (run
+48986029882).
+
+### Phase 4: speed and size limits (2026-12-12, PR #28)
+
+| What | As shipped |
+| :- | :- |
+| Bench | `npm run bench:json` prints one JSON line (8 cases), the usual lines go to stderr; `scripts/compareBench.js` fails a case only if it is 25% **and** 0.5 ms slower; 7 unit tests |
+| Size | `scripts/sizeReport.js` gzips `dist/assets/*.{js,css}` (hash stripped from names); fails over 100 KB of JS or on more than 10% growth; 8 unit tests. First report: 77.0 KB JS, 4.0 KB CSS |
+| `speed and size` | Job in `budgets.yml` on PRs touching `web/`: builds and benches base and head, keeps one PR comment with both tables (edited in place on each push), writes them to the step summary, fails if either comparison failed; not required |
+| `lighthouse` | Second job: `@lhci/cli` 0.17 (dev only), `npm run lighthouse` with `web/lighthouserc.json`, 3 runs each of the landing page, the creator and a recipient link; reports kept 14 days as the `lighthouse` artifact |
+| First scores | All three pages, locally and in CI: performance 1, accessibility 1, best practices 0.96 (SEO 0.82, not checked) |
+
+Changed from the plan:
+- `compareBench` takes `base = null` for "no baseline", which is what the
+  script's `-` passes; `compareSize` also returns `base` and `head` so the
+  table can show the totals, and its `failed` list holds readable reasons.
+- `lighthouserc.json` sets `startServerReadyPattern: "4181"`, and
+  `web/.lighthouseci/` (Lighthouse CI's scratch folder) is git-ignored.
+- The first PR has no speed baseline (its base has no `--json`), as
+  planned; the size table compares from the start.
